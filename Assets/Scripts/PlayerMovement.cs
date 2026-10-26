@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -14,21 +15,34 @@ public class PlayerMovement : MonoBehaviour
     public float defaultHeight = 2f;
     public float crouchHeight = 1f;
     public float crouchSpeed = 3f;
-
-
-    private const float mouseSensitivity = 0.1f;
-
+    public float _distanceToPlayer;
+    
+        
+    [SerializeField] private MouseSensitivity _mouseSensitivity;
+    
+    private CameraRotation _cameraRotation;    
+    [SerializeField] private CameraAngle _cameraAngle;    
+    
     private Vector3 moveDirection = Vector3.zero;
     private float rotationX = 0;
     private CharacterController characterController;
 
-    private bool canMove = true;
+    private Vector2 _input;
 
+    private bool canMove = true;
+    
     void Start()
     {
+        _cameraAngle.max = 60;
+        _cameraAngle.min = 25;
+        
+        _mouseSensitivity.horizontal = 20f;
+        _mouseSensitivity.vertical = 20f;
+        
         characterController = GetComponent<CharacterController>();
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+        _distanceToPlayer = Vector3.Distance(transform.position, playerCamera.transform.position) + 10f;
     }
 
     void Update()
@@ -78,15 +92,44 @@ public class PlayerMovement : MonoBehaviour
         }
 
         characterController.Move(moveDirection * Time.deltaTime);
-
-        if (canMove)
-        {
-            Vector2 mouseDelta = mouse.delta.ReadValue() * mouseSensitivity;
-
-            rotationX += -mouseDelta.y * lookSpeed;
-            rotationX = Mathf.Clamp(rotationX, -lookXLimit, lookXLimit);
-            playerCamera.transform.localRotation = Quaternion.Euler(rotationX, 0, 0);
-            transform.rotation *= Quaternion.Euler(0, mouseDelta.x * lookSpeed, 0);
-        }
+        // Camera control
+        Vector2 mouseDelta = Mouse.current.delta.ReadValue();
+        _cameraRotation.Yaw += mouseDelta.x * _mouseSensitivity.horizontal * Time.deltaTime;
+        _cameraRotation.Pitch += mouseDelta.y * _mouseSensitivity.vertical * Time.deltaTime;
+        _cameraRotation.Pitch = Mathf.Clamp(_cameraRotation.Pitch, _cameraAngle.min, _cameraAngle.max);
+      
     }
+
+    private void LateUpdate()
+    {
+        // Update Player Camera Position
+        playerCamera.transform.eulerAngles = new  Vector3(_cameraRotation.Pitch, _cameraRotation.Yaw, 0.0f);
+        playerCamera.transform.position = transform.position - playerCamera.transform.forward * _distanceToPlayer;
+    }
+
+    public void Look(InputAction.CallbackContext context)
+    {
+        _input = context.ReadValue<Vector2>(); // Everytime mouse is move Vec2 Input gets updated
+    }
+    
+}
+[Serializable]
+public struct MouseSensitivity
+{
+    public float horizontal;
+    public float vertical;
+}
+
+public struct CameraRotation
+{
+    public float Pitch;
+    public float Yaw;
+}
+[Serializable]
+public struct CameraAngle
+{
+    public float min;
+    public float max;
+
+   
 }
