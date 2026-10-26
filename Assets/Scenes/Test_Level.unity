@@ -405,7 +405,7 @@ GameObject:
   - component: {fileID: 1094456094}
   - component: {fileID: 1094456093}
   m_Layer: 0
-  m_Name: Player
+  m_Name: PlayerCapsule
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -601,6 +601,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraControl
   playerCamera: {fileID: 1019490924}
+  target: {fileID: 1105582634}
   _distanceToPlayer: 0
   playerSettings: {fileID: 11400000, guid: 4b72bd15d06b89546bc624a5569ca687, type: 2}
   _cameraAngle:
