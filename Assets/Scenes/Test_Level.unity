@@ -517,6 +517,7 @@ GameObject:
   - component: {fileID: 1105582634}
   - component: {fileID: 1105582636}
   - component: {fileID: 1105582635}
+  - component: {fileID: 1105582637}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -553,16 +554,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 92aef95a65616844f99f0b5145cc51f1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
-  playerCamera: {fileID: 1019490924}
   walkSpeed: 6
   runSpeed: 12
   jumpPower: 7
   gravity: 10
-  lookSpeed: 2
   lookXLimit: 45
   defaultHeight: 2
   crouchHeight: 1
   crouchSpeed: 3
+  playerSettings: {fileID: 11400000, guid: 4b72bd15d06b89546bc624a5569ca687, type: 2}
 --- !u!143 &1105582636
 CharacterController:
   m_ObjectHideFlags: 0
@@ -588,6 +588,24 @@ CharacterController:
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1105582637
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1105582633}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6bc779e23f784ab4e8877e834d051ef9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CameraControl
+  playerCamera: {fileID: 1019490924}
+  _distanceToPlayer: 0
+  playerSettings: {fileID: 11400000, guid: 4b72bd15d06b89546bc624a5569ca687, type: 2}
+  _cameraAngle:
+    min: 0
+    max: 0
 --- !u!1 &1777291129
 GameObject:
   m_ObjectHideFlags: 0
