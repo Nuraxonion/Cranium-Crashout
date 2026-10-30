@@ -14,8 +14,8 @@ public class PlayerMovement : MonoBehaviour
     public float defaultHeight = 2f;
     public float crouchHeight = 1f;
     public float crouchSpeed = 3f;
-    
-    
+    [SerializeField] private float rotationspeed = 500f;
+    [SerializeField] Camera _camera;
     [SerializeField] PlayerSettings playerSettings;
     
     
@@ -43,34 +43,41 @@ public class PlayerMovement : MonoBehaviour
     {
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
+        Debug.Log($"Cam yaw: {_camera.transform.eulerAngles.y}");
         if (keyboard == null || mouse == null) return;
-
-        Vector3 forward = transform.TransformDirection(Vector3.forward);
-        Vector3 right = transform.TransformDirection(Vector3.right);
-
-        // Replaces Input.GetAxis("Vertical") / ("Horizontal")
-        float vertical = (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f);
+        float vertical   = (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f);
         float horizontal = (keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f);
 
+        Vector3 input = Vector3.ClampMagnitude(new Vector3(horizontal, 0f, vertical), 1f);
+        Vector3 worldDirection = input;
+        if (_camera)
+            worldDirection = Quaternion.Euler(0f, _camera.transform.eulerAngles.y, 0f) * input;
+        
+        ApplyRotation(worldDirection);
+        CheckInput(worldDirection,keyboard);
+        
+        // Apply movement after all calculations
+        _characterController.Move(_moveDirection * Time.deltaTime);
+       
+      
+    }
+private void CheckInput(Vector3 input, Keyboard keyboard)
+    {
+       
+        
+
         bool isRunning = keyboard.leftShiftKey.isPressed;
-        float curSpeedX = _canMove ? (isRunning ? runSpeed : walkSpeed) * vertical : 0;
-        float curSpeedY = _canMove ? (isRunning ? runSpeed : walkSpeed) * horizontal : 0;
-        float movementDirectionY = _moveDirection.y;
-        _moveDirection = (forward * curSpeedX) + (right * curSpeedY);
+        float speed = _canMove ? (isRunning ? runSpeed : walkSpeed) : 0f;
+
+        float y = _moveDirection.y;
+        _moveDirection = input * speed;
+        _moveDirection.y = y;
 
         if (keyboard.spaceKey.isPressed && _canMove && _characterController.isGrounded)
-        {
             _moveDirection.y = jumpPower;
-        }
-        else
-        {
-            _moveDirection.y = movementDirectionY;
-        }
 
         if (!_characterController.isGrounded)
-        {
             _moveDirection.y -= gravity * Time.deltaTime;
-        }
 
         if (keyboard.rKey.isPressed && _canMove)
         {
@@ -84,13 +91,21 @@ public class PlayerMovement : MonoBehaviour
             walkSpeed = 6f;
             runSpeed = 12f;
         }
-
-        _characterController.Move(_moveDirection * Time.deltaTime);
-       
-      
     }
 
- 
+    private void ApplyRotation(Vector3 input )
+    {
+        
+        if (input.sqrMagnitude == 0f) return;
+        if (!_camera) return;
+        
+        var targetRotation = Quaternion.LookRotation(input, Vector3.up);
+        transform.rotation = Quaternion.RotateTowards(
+            transform.rotation, targetRotation, rotationspeed * Time.deltaTime);
+        
+       
+       
+    }
 
    
 }

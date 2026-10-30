@@ -28,6 +28,8 @@ public class CameraControl : MonoBehaviour
         _cameraRotation.Yaw += mouseDelta.x * playerSettings.lookSensitivity.x * Time.deltaTime;
         _cameraRotation.Pitch += mouseDelta.y * playerSettings.lookSensitivity.y * Time.deltaTime;
         _cameraRotation.Pitch = Mathf.Clamp(_cameraRotation.Pitch, _cameraAngle.min, _cameraAngle.max);
+       
+        
     }
     private void LateUpdate()
     {
