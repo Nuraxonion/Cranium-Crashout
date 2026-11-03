@@ -9,6 +9,8 @@ public class PlayerMovement : MonoBehaviour
     public float walkSpeed = 6f;
     public float runSpeed = 12f;
     public float jumpPower = 7f;
+    [SerializeField] private float coyoteTime = 0.12f;
+    [SerializeField] private float groundedStick = -2f;
     public float gravity = 10f;
     public float lookXLimit = 45f;
     public float defaultHeight = 2f;
@@ -20,7 +22,7 @@ public class PlayerMovement : MonoBehaviour
     
     
     
-    
+    private float lastGroundedTime = float.NegativeInfinity;
     private Vector3 _moveDirection = Vector3.zero;
     private CharacterController _characterController;
 
@@ -29,10 +31,6 @@ public class PlayerMovement : MonoBehaviour
     
     void Start()
     {
-        
-        
-        
-        
         _characterController = GetComponent<CharacterController>();
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -63,21 +61,29 @@ public class PlayerMovement : MonoBehaviour
     }
 private void CheckInput(Vector3 input, Keyboard keyboard)
     {
-       
         
-
         bool isRunning = keyboard.leftShiftKey.isPressed;
         float speed = _canMove ? (isRunning ? runSpeed : walkSpeed) : 0f;
 
         float y = _moveDirection.y;
         _moveDirection = input * speed;
         _moveDirection.y = y;
-
-        if (keyboard.spaceKey.isPressed && _canMove && _characterController.isGrounded)
+        
+        if (keyboard.spaceKey.isPressed && _canMove && _characterController.isGrounded && canJump())
             _moveDirection.y = jumpPower;
+            lastGroundedTime = float.NegativeInfinity; 
 
-        if (!_characterController.isGrounded)
-            _moveDirection.y -= gravity * Time.deltaTime;
+            
+            if (_characterController.isGrounded)
+            {
+                lastGroundedTime = Time.time;
+
+                if (_moveDirection.y < 0f)
+                {
+                    _moveDirection.y = groundedStick;
+                }
+            }
+        else _moveDirection.y -= gravity * Time.deltaTime;
 
         if (keyboard.rKey.isPressed && _canMove)
         {
@@ -105,6 +111,11 @@ private void CheckInput(Vector3 input, Keyboard keyboard)
         
        
        
+    }
+
+    private bool canJump()
+    {
+        return Time.time - lastGroundedTime <= coyoteTime;
     }
 
    

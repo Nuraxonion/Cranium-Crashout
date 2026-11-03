@@ -37,6 +37,8 @@ public class CameraControl : MonoBehaviour
         playerCamera.transform.eulerAngles = new  Vector3(_cameraRotation.Pitch, _cameraRotation.Yaw, 0.0f);
         playerCamera.transform.position = target.position - playerCamera.transform.forward * _distanceToPlayer;
     }
+    
+ 
 }
 public struct CameraRotation
 {
