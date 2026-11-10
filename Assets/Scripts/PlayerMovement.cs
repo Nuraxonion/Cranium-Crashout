@@ -25,7 +25,7 @@ public class PlayerMovement : MonoBehaviour
     private float lastGroundedTime = float.NegativeInfinity;
     private Vector3 _moveDirection = Vector3.zero;
     private CharacterController _characterController;
-
+    private Health _health;
   
     private bool _canMove = true;
     
@@ -34,14 +34,15 @@ public class PlayerMovement : MonoBehaviour
         _characterController = GetComponent<CharacterController>();
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
-        
+        _health = GetComponent<Health>();
     }
 
     void Update()
     {
+        
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
-        Debug.Log($"Cam yaw: {_camera.transform.eulerAngles.y}");
+        
         if (keyboard == null || mouse == null) return;
         float vertical   = (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f);
         float horizontal = (keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f);
@@ -52,14 +53,14 @@ public class PlayerMovement : MonoBehaviour
             worldDirection = Quaternion.Euler(0f, _camera.transform.eulerAngles.y, 0f) * input;
         
         ApplyRotation(worldDirection);
-        CheckInput(worldDirection,keyboard);
+        CheckInput(worldDirection,keyboard,mouse);
         
         // Apply movement after all calculations
         _characterController.Move(_moveDirection * Time.deltaTime);
        
       
     }
-private void CheckInput(Vector3 input, Keyboard keyboard)
+private void CheckInput(Vector3 input, Keyboard keyboard,Mouse mouse)
     {
         
         bool isRunning = keyboard.leftShiftKey.isPressed;
@@ -97,6 +98,13 @@ private void CheckInput(Vector3 input, Keyboard keyboard)
             walkSpeed = 6f;
             runSpeed = 12f;
         }
+
+        if (!_health) return;
+        if (mouse.rightButton.isPressed )
+        {
+            _health.Blocking();
+        }
+        else _health.NotBlocking();
     }
 
     private void ApplyRotation(Vector3 input )

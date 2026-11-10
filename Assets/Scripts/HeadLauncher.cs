@@ -6,8 +6,11 @@ using UnityEngine.InputSystem;
 /// Lives on the body, so ThirdPersonCamera stays a plain orbit camera that
 /// knows nothing about heads.
 /// </summary>
+[RequireComponent(typeof(TrajectoryPredictor))]
 public class HeadLauncher : MonoBehaviour
 {
+    TrajectoryPredictor trajectoryPredictor;
+    
     [Header("Throw")]
     [Tooltip("Impulse magnitude applied to the head on launch.")]
     [SerializeField] private float launchForce = 8f;
@@ -25,18 +28,26 @@ public class HeadLauncher : MonoBehaviour
     [Header("Camera framing: body")]
     [SerializeField] private float bodyDistance = 4.5f;
     [SerializeField] private float bodyHeight = 1.4f;
+    
+    [Header("Camera framing: throw")]
+    [SerializeField] private float throwCamDistance = 4.5f;
+    [SerializeField] private float throwCamHeight = 1.4f;
 
     [Header("Camera framing: head")]
     [Tooltip("Shorter than the body distance, so the view sits down near the skull.")]
+    [SerializeField] private Rigidbody Head;
     [SerializeField] private float headDistance = 1.5f;
     [SerializeField] private float headHeight = 0.4f;
 
     [Header("References")]
     [SerializeField] private HeadController headController;
     [SerializeField] private ThirdPersonCamera cameraRig;
-
+    private bool toggleLine = false;
     [Tooltip("What the camera returns to when the head is back on. Usually the body root.")]
     [SerializeField] private Transform bodyTarget;
+    [SerializeField] private Transform headSocket;
+    [SerializeField] private Transform throwCam;
+    [SerializeField] private Transform throwSocket;
 
     /// <summary>The head this launcher throws. Settable so the scene builder can wire it up.</summary>
     public HeadController HeadController
@@ -61,6 +72,8 @@ public class HeadLauncher : MonoBehaviour
 
     private void OnEnable()
     {
+        trajectoryPredictor = GetComponent<TrajectoryPredictor>();
+        
         if (headController != null)
         {
             headController.OnDetached += FocusHead;
@@ -80,7 +93,7 @@ public class HeadLauncher : MonoBehaviour
     private void Start()
     {
         // Make the camera's live values agree with these presets from frame one.
-        if (!cameraRig  && !bodyTarget  && !headController  && headController.IsAttached)
+        if (cameraRig !=  null && bodyTarget != null  && headController != null && headController.IsAttached)
         {
             cameraRig.SetTarget(bodyTarget, bodyDistance, bodyHeight);
         }
@@ -88,33 +101,46 @@ public class HeadLauncher : MonoBehaviour
 
     private void Update()
     {
+        
         Keyboard keyboard = Keyboard.current;
         Mouse mouse = Mouse.current;
         float scroll = Mouse.current.scroll.ReadValue().y;
-        if (keyboard == null || !headController )
+        if (keyboard == null || headController == null)
         {
             return;
         }
 
         // Throw only. Once the head is off, you walk the body over to it to get it back.
-        if (keyboard.fKey.isPressed && headController.IsAttached)
+        if (keyboard.fKey.isPressed && headController.IsAttached && Head) 
         {
-            
-
+            // Change to Throw Camera & Show Prediction line
+            if (Head.transform.parent != throwCam) FocusThrow();
+            Predict();
+            if (!toggleLine) TogglePredictLine(); 
             if (scroll > 0f)
             {
-                
-                _additionalForce += Mathf.Clamp(forceIncreaseRate,launchForce + 0.5f,maxForce);
+
+                _additionalForce += forceIncreaseRate;
             }
             else if (scroll < 0f)
             {
                 _additionalForce -= forceIncreaseRate;
             }
+            _additionalForce= Mathf.Clamp(_additionalForce,0f,maxForce);
+            
+            
             if (mouse.leftButton.wasPressedThisFrame)
             {
                 Throw();
                 _additionalForce = 0f; // reset force
             }
+        }
+        // put Head back to body and  Change Cam to body , turn off prediction line
+        if (!keyboard.fKey.isPressed)
+        {
+            FocusBody();
+            if (toggleLine) TogglePredictLine(); 
+            _additionalForce = 0f; // reset force
         }
 
         // Respawn. Deliberately Reattach rather than TryPickUp, so it bypasses the pickup
@@ -136,7 +162,7 @@ public class HeadLauncher : MonoBehaviour
     /// </summary>
     private Vector3 ComputeLaunchDirection()
     {
-        Transform cam = !cameraRig  ? cameraRig.transform : transform;
+        Transform cam = cameraRig  ? cameraRig.transform : transform;
 
         if (useCameraPitch)
         {
@@ -155,7 +181,7 @@ public class HeadLauncher : MonoBehaviour
 
     private void FocusHead()
     {
-        if (!cameraRig)
+        if (cameraRig != null)
         {
             cameraRig.SetTarget(headController.transform, headDistance, headHeight);
         }
@@ -163,9 +189,45 @@ public class HeadLauncher : MonoBehaviour
 
     private void FocusBody()
     {
+        
         if (cameraRig != null && bodyTarget != null)
         {
+            Head.transform.SetParent(headSocket,worldPositionStays:false);
             cameraRig.SetTarget(bodyTarget, bodyDistance, bodyHeight);
         }
+    }
+    private void FocusThrow()
+    {
+        
+        if (cameraRig != null && bodyTarget != null )
+        {
+            Head.transform.SetParent(throwSocket,worldPositionStays:false);
+            cameraRig.SetTarget(throwCam, throwCamDistance, throwCamHeight);
+        }
+    }
+
+    void Predict()
+    {
+        trajectoryPredictor.PredictTrajectory(ProjectileData());
+    }
+
+    void TogglePredictLine()
+    {
+        toggleLine = !toggleLine;
+        trajectoryPredictor.SetTrajectoryVisible(toggleLine);
+    }
+ 
+    ProjectileProperties ProjectileData()
+    {
+        
+        ProjectileProperties properties = new ProjectileProperties();
+
+        properties.direction = ComputeLaunchDirection();
+        properties.initialPosition = Head.position;
+        properties.initialSpeed = launchForce+_additionalForce;
+        properties.mass = Head.mass;
+        properties.LinearDamping = Head.linearDamping;
+
+        return properties;
     }
 }
