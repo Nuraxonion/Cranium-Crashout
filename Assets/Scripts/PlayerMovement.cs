@@ -86,7 +86,7 @@ private void CheckInput(Vector3 input, Keyboard keyboard,Mouse mouse)
             }
         else _moveDirection.y -= gravity * Time.deltaTime;
 
-        if (keyboard.rKey.isPressed && _canMove)
+        if (keyboard.leftCtrlKey.isPressed && _canMove)
         {
             _characterController.height = crouchHeight;
             walkSpeed = crouchSpeed;

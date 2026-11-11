@@ -257,6 +257,9 @@ public class HeadController : MonoBehaviour
             return;
         }
 
+        // Editor and development builds only. The fields above stay outside the #if,
+        // so the serialized layout is the same in every build.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         Keyboard keyboard = Keyboard.current;
         if (keyboard == null)
         {
@@ -273,5 +276,6 @@ public class HeadController : MonoBehaviour
         {
             Reattach();
         }
+#endif
     }
 }

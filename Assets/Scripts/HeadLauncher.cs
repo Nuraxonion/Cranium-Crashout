@@ -70,6 +70,9 @@ public class HeadLauncher : MonoBehaviour
         set => bodyTarget = value;
     }
 
+    /// <summary>True while F is held and the head is still attached (aiming a throw).</summary>
+    public bool IsAiming { get; private set; }
+
     private void OnEnable()
     {
         trajectoryPredictor = GetComponent<TrajectoryPredictor>();
@@ -104,14 +107,18 @@ public class HeadLauncher : MonoBehaviour
         
         Keyboard keyboard = Keyboard.current;
         Mouse mouse = Mouse.current;
-        float scroll = Mouse.current.scroll.ReadValue().y;
-        if (keyboard == null || headController == null)
+        if (keyboard == null || mouse == null || headController == null)
         {
+            IsAiming = false;
             return;
         }
+        float scroll = mouse.scroll.ReadValue().y;
+
+        // Set before a possible throw, so it stays true for the whole frame of the throw click.
+        IsAiming = keyboard.fKey.isPressed && headController.IsAttached && Head;
 
         // Throw only. Once the head is off, you walk the body over to it to get it back.
-        if (keyboard.fKey.isPressed && headController.IsAttached && Head) 
+        if (IsAiming)
         {
             // Change to Throw Camera & Show Prediction line
             if (Head.transform.parent != throwCam) FocusThrow();
