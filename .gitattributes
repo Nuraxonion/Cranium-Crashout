@@ -1,11 +1,23 @@
 # Unity YAML files: merged with UnityYAMLMerge (Smart Merge).
 # Run Tools/setup-git-unity.ps1 once after cloning to register the driver.
-*.unity      merge=unityyamlmerge
-*.prefab     merge=unityyamlmerge
-*.asset      merge=unityyamlmerge
-*.mat        merge=unityyamlmerge
-*.anim       merge=unityyamlmerge
-*.controller merge=unityyamlmerge
+# eol=lf: always checked out with LF, the same as Unity writes them, so Unity
+# re-saving a file doesn't show up as a change (regardless of core.autocrlf).
+*.unity      merge=unityyamlmerge text eol=lf
+*.prefab     merge=unityyamlmerge text eol=lf
+*.asset      merge=unityyamlmerge text eol=lf
+*.mat        merge=unityyamlmerge text eol=lf
+*.anim       merge=unityyamlmerge text eol=lf
+*.controller merge=unityyamlmerge text eol=lf
+
+# Other Unity YAML files: LF only, no merge driver.
+*.meta               text eol=lf
+*.physicMaterial     text eol=lf
+*.lighting           text eol=lf
+*.renderTexture      text eol=lf
+*.mixer              text eol=lf
+*.overrideController text eol=lf
+*.mask               text eol=lf
+*.spriteatlas        text eol=lf
 
 # Binary assets: stored with Git LFS.
 *.png filter=lfs diff=lfs merge=lfs -text

@@ -1671,8 +1671,6 @@ MonoBehaviour:
   hitZone: {fileID: 463680564}
   pickupCooldown: 0.5
   fallResetHeight: -10
-  enableDebugKeys: 0
-  debugLaunchImpulse: {x: 0, y: 6, z: 2}
 --- !u!1 &1531715346
 GameObject:
   m_ObjectHideFlags: 0
