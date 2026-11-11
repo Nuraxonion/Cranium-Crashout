@@ -1,0 +1,95 @@
+using System;
+using UnityEngine;
+
+public class Health : MonoBehaviour
+{
+    [SerializeField] private float maxHealth = 100f;
+    private float currentHealth;
+    [SerializeField] private float coneAngle = 70f;
+    private float threshold;
+
+    [Header("Death")]
+    [Tooltip("Off for the player, on for enemies that should disappear.")]
+    [SerializeField] private bool destroyOnDeath = false;
+    [SerializeField] private float destroyDelay = 3f;
+
+    [Tooltip("Optional. Gets a \"Hit\" trigger on damage and a \"Dead\" trigger on death.")]
+    [SerializeField] private Animator animator;
+
+    public float MaxHealth => maxHealth;
+    public float CurrentHealth => currentHealth;
+    public bool IsDead { get; private set; }
+
+    /// <summary>Raised when HP is actually lost (not on a blocked hit).</summary>
+    public event Action<DamageInfo> OnDamaged;
+
+    /// <summary>Raised once, when HP reaches 0.</summary>
+    public event Action OnDied;
+
+    void Awake()
+    {
+        currentHealth = maxHealth;
+        threshold = Mathf.Cos(coneAngle * 0.5f * Mathf.Deg2Rad);
+    }
+    private bool isBlocking = false;
+    public void TakeDamage(DamageInfo info)
+    {
+        if (IsDead) return;
+
+        if (isBlocking)
+        {
+            if (IsInFrontCone(info.sourcePosition, threshold))
+            Debug.unityLogger.Log("Damage Blocked");
+            else CalculateDamageTaken(info);
+        }
+        else
+        {
+            CalculateDamageTaken(info);
+
+
+        }
+        if (currentHealth <= 0) OnDeath();
+    }
+
+    void OnDeath()
+    {
+        IsDead = true;
+
+        if (CompareTag("Player")) Debug.unityLogger.Log("Player is dead");
+        else Debug.Log(gameObject.name + " died");
+
+        if (animator != null) animator.SetTrigger("Dead");
+        OnDied?.Invoke();
+
+        if (destroyOnDeath) Destroy(gameObject, destroyDelay);
+    }
+
+    public void Blocking()
+    {
+        isBlocking = true;
+    }
+    public void NotBlocking()
+    {
+        isBlocking = false;
+    }
+    bool IsInFrontCone(Vector3 attackerPos, float threshold)
+    {
+        Vector3 toAttacker = attackerPos - transform.position;
+        toAttacker.y = 0f;
+        toAttacker.Normalize();
+
+        float dot = Vector3.Dot(transform.forward, toAttacker);
+
+
+        return dot >= threshold;
+    }
+
+    void CalculateDamageTaken(DamageInfo info)
+    {
+        currentHealth = Mathf.Max(0f, currentHealth - info.amount);
+        Debug.Log($"{gameObject.name} Took {info.amount} damage. Hp: {currentHealth}");
+
+        if (animator != null) animator.SetTrigger("Hit");
+        OnDamaged?.Invoke(info);
+    }
+}
