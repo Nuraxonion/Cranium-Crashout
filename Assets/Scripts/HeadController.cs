@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// <summary>
 /// The head: rides on the body while Attached, becomes a free physics object while Detached.
@@ -230,47 +229,8 @@ public class HeadController : MonoBehaviour
 
     private void Update()
     {
-        // Safety net first, so it keeps working with the debug keys switched off.
+        // Safety net: a head that falls out of the level snaps back onto the body.
         if (!IsAttached && transform.position.y < fallResetHeight)
-        {
-            Reattach();
-        }
-
-        ReadDebugKeys();
-    }
-
-    // ---------------------------------------------------------------------
-    // Temporary debug input. Delete this region once it stops being useful.
-    // ---------------------------------------------------------------------
-
-    [Header("Debug (temporary)")]
-    [Tooltip("G detaches, H reattaches. Off by default so a demo can't trigger them by accident.")]
-    [SerializeField] private bool enableDebugKeys;
-
-    [Tooltip("Debug launch impulse, relative to the body's facing. Z is forward, Y is up.")]
-    [SerializeField] private Vector3 debugLaunchImpulse = new Vector3(0f, 6f, 2f);
-
-    private void ReadDebugKeys()
-    {
-        // Editor and development builds only (isDebugBuild is always true in the Editor).
-        if (!enableDebugKeys || !Debug.isDebugBuild)
-        {
-            return;
-        }
-
-        Keyboard keyboard = Keyboard.current;
-        if (keyboard == null)
-        {
-            return;
-        }
-
-        if (keyboard.gKey.wasPressedThisFrame)
-        {
-            Transform reference = bodyController != null ? bodyController.transform : transform;
-            Detach(reference.TransformDirection(debugLaunchImpulse));
-        }
-
-        if (keyboard.hKey.wasPressedThisFrame)
         {
             Reattach();
         }
