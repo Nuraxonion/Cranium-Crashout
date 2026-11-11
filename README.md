@@ -16,3 +16,12 @@
 
   If PowerShell blocks the script, run it with
   `powershell -ExecutionPolicy Bypass -File .\Tools\setup-git-unity.ps1`
+
+### Line endings
+
+Unity files (`.unity`, `.asset`, `.meta`, ...) are always checked out with LF line endings, the same as Unity saves them (set in `.gitattributes`). Copies checked out before this rule may still have CRLF, and then Unity's settings files show up as changed with an empty diff. To fix that once: close Unity, commit or stash your changes, then run
+
+```
+git rm -r --cached -q .
+git reset --hard
+```
