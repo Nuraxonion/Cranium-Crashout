@@ -1,52 +1,95 @@
+using System;
 using UnityEngine;
 
-// здоровье, вешать и на игрока и на врагов
 public class Health : MonoBehaviour
 {
-    public int maxHealth = 100;
-    int currentHealth;
+    [SerializeField] private float maxHealth = 100f;
+    private float currentHealth;
+    [SerializeField] private float coneAngle = 70f;
+    private float threshold;
 
-    public Animator animator; // можно оставить пустым
+    [Header("Death")]
+    [Tooltip("Off for the player, on for enemies that should disappear.")]
+    [SerializeField] private bool destroyOnDeath = false;
+    [SerializeField] private float destroyDelay = 3f;
 
-    void Start()
+    [Tooltip("Optional. Gets a \"Hit\" trigger on damage and a \"Dead\" trigger on death.")]
+    [SerializeField] private Animator animator;
+
+    public float MaxHealth => maxHealth;
+    public float CurrentHealth => currentHealth;
+    public bool IsDead { get; private set; }
+
+    /// <summary>Raised when HP is actually lost (not on a blocked hit).</summary>
+    public event Action<DamageInfo> OnDamaged;
+
+    /// <summary>Raised once, when HP reaches 0.</summary>
+    public event Action OnDied;
+
+    void Awake()
     {
         currentHealth = maxHealth;
+        threshold = Mathf.Cos(coneAngle * 0.5f * Mathf.Deg2Rad);
+    }
+    private bool isBlocking = false;
+    public void TakeDamage(DamageInfo info)
+    {
+        if (IsDead) return;
+
+        if (isBlocking)
+        {
+            if (IsInFrontCone(info.sourcePosition, threshold))
+            Debug.unityLogger.Log("Damage Blocked");
+            else CalculateDamageTaken(info);
+        }
+        else
+        {
+            CalculateDamageTaken(info);
+
+
+        }
+        if (currentHealth <= 0) OnDeath();
     }
 
-    public void TakeDamage(int amount)
+    void OnDeath()
     {
-        // если это игрок и он держит блок, урон меньше
-        PlayerCombat pc = GetComponent<PlayerCombat>();
-        if (pc != null && pc.isBlocking)
-        {
-            amount = amount / 4;
-        }
+        IsDead = true;
 
-        currentHealth -= amount;
-        Debug.Log(gameObject.name + " hp: " + currentHealth);
+        if (CompareTag("Player")) Debug.unityLogger.Log("Player is dead");
+        else Debug.Log(gameObject.name + " died");
 
-        if (animator != null)
-        {
-            animator.SetTrigger("Hit");
-        }
+        if (animator != null) animator.SetTrigger("Dead");
+        OnDied?.Invoke();
 
-        if (currentHealth <= 0)
-        {
-            Die();
-        }
+        if (destroyOnDeath) Destroy(gameObject, destroyDelay);
     }
 
-    void Die()
+    public void Blocking()
     {
-        Debug.Log(gameObject.name + " умер");
+        isBlocking = true;
+    }
+    public void NotBlocking()
+    {
+        isBlocking = false;
+    }
+    bool IsInFrontCone(Vector3 attackerPos, float threshold)
+    {
+        Vector3 toAttacker = attackerPos - transform.position;
+        toAttacker.y = 0f;
+        toAttacker.Normalize();
 
-        if (animator != null)
-        {
-            animator.SetBool("Dead", true);
-        }
+        float dot = Vector3.Dot(transform.forward, toAttacker);
 
-        GetComponent<Collider>().enabled = false;
-        this.enabled = false;
-        Destroy(gameObject, 3f); // удалить через 3 секунды
+
+        return dot >= threshold;
+    }
+
+    void CalculateDamageTaken(DamageInfo info)
+    {
+        currentHealth = Mathf.Max(0f, currentHealth - info.amount);
+        Debug.Log($"{gameObject.name} Took {info.amount} damage. Hp: {currentHealth}");
+
+        if (animator != null) animator.SetTrigger("Hit");
+        OnDamaged?.Invoke(info);
     }
 }

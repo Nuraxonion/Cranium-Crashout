@@ -13,6 +13,7 @@ public static class EnemyGroundworkSetup
     const string MaterialPath = "Assets/Materials/TestDummy.mat";
     const string EnemyLayerName = "Enemy";
     const string DummyName = "TestDummy";
+    const string DummyHeadName = "DummyHead";
     const string LogPrefix = "[EnemyGroundworkSetup] ";
 
     [MenuItem("Tools/Cranium Crashout/Setup Enemy Groundwork")]
@@ -69,21 +70,38 @@ public static class EnemyGroundworkSetup
             Debug.Log(LogPrefix + "Tagged \"" + player.name + "\" as Player.");
         }
 
-        // 3. PlayerCombat references
+        // 3. PlayerCombat, AttackPoint and references
         PlayerCombat combat = player.GetComponent<PlayerCombat>();
-        Transform attackPoint = player.transform.Find("AttackPoint");
-        if (combat == null || attackPoint == null)
+        if (combat == null)
         {
-            Debug.LogError(LogPrefix + "Player is missing PlayerCombat or its \"AttackPoint\" child. Stopped after the tag step.");
-            return;
+            combat = Undo.AddComponent<PlayerCombat>(player);
+            Debug.Log(LogPrefix + "Added PlayerCombat to \"" + player.name + "\".");
         }
+        else
+        {
+            Debug.Log(LogPrefix + "PlayerCombat already on Player - skipped.");
+        }
+
+        Transform attackPoint = player.transform.Find("AttackPoint");
+        if (attackPoint == null)
+        {
+            attackPoint = CreateAttackPoint(player);
+        }
+        else
+        {
+            Debug.Log(LogPrefix + "AttackPoint already present - skipped.");
+        }
+
         bool refsAssigned = AssignCombatReferences(combat, attackPoint, enemyLayer);
 
         // 4. Test dummy
         bool dummyCreated = false;
-        if (FindInScene(scene, DummyName) != null)
+        GameObject existingDummy = FindInScene(scene, DummyName);
+        if (existingDummy != null)
         {
-            Debug.Log(LogPrefix + DummyName + " already present - skipped.");
+            Debug.Log(LogPrefix + DummyName + " already present - not recreated.");
+            RenameDummyHead(existingDummy);
+            EnableDestroyOnDeath(existingDummy.GetComponent<Health>());
         }
         else
         {
@@ -172,9 +190,66 @@ public static class EnemyGroundworkSetup
         return changed;
     }
 
+    // Empty child about 1 m in front of the player at chest height. Local space, so it turns with the player.
+    static Transform CreateAttackPoint(GameObject player)
+    {
+        float chestY = 0.5f;
+        CharacterController cc = player.GetComponent<CharacterController>();
+        if (cc != null)
+        {
+            chestY = cc.center.y + cc.height * 0.25f;
+        }
+
+        GameObject point = new GameObject("AttackPoint");
+        Undo.RegisterCreatedObjectUndo(point, "Create AttackPoint");
+        point.transform.SetParent(player.transform, false);
+        point.transform.localPosition = new Vector3(0f, chestY, 1f);
+
+        Debug.Log(LogPrefix + "Created AttackPoint at local " + point.transform.localPosition + ".");
+        return point.transform;
+    }
+
+    // Older dummies had a child called "Head", which is easy to confuse with the player's Head.
+    static void RenameDummyHead(GameObject dummy)
+    {
+        Transform oldHead = dummy.transform.Find("Head");
+        if (oldHead == null)
+        {
+            Debug.Log(LogPrefix + DummyName + " has no \"Head\" child to rename - skipped.");
+            return;
+        }
+
+        Undo.RecordObject(oldHead.gameObject, "Rename DummyHead");
+        oldHead.name = DummyHeadName;
+        Debug.Log(LogPrefix + "Renamed " + DummyName + "/Head to " + DummyHeadName + ".");
+    }
+
+    static void EnableDestroyOnDeath(Health health)
+    {
+        if (health == null)
+        {
+            Debug.LogWarning(LogPrefix + DummyName + " has no Health - destroyOnDeath not set.");
+            return;
+        }
+
+        SerializedObject so = new SerializedObject(health);
+        SerializedProperty destroyOnDeath = so.FindProperty("destroyOnDeath");
+        if (destroyOnDeath.boolValue)
+        {
+            Debug.Log(LogPrefix + DummyName + " Health.destroyOnDeath already on - skipped.");
+            return;
+        }
+
+        destroyOnDeath.boolValue = true;
+        so.ApplyModifiedProperties();
+        Debug.Log(LogPrefix + "Set " + DummyName + " Health.destroyOnDeath = true.");
+    }
+
     static void CreateDummy(GameObject player, Transform attackPoint, int enemyLayer)
     {
-        // 0.5 m in front of AttackPoint, feet on the same level as the player's feet
+        // 0.5 m in front of AttackPoint along the player's current facing
+        // (the player turns while walking, so this is whatever rotation is saved in the scene),
+        // feet on the same level as the player's feet
         Vector3 forward = player.transform.forward;
         forward.y = 0f;
         forward.Normalize();
@@ -196,13 +271,14 @@ public static class EnemyGroundworkSetup
 
         // second collider without its own Health, to test the parent lookup and one hit per swing
         GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        head.name = "Head";
-        Undo.RegisterCreatedObjectUndo(head, "Create Head");
+        head.name = DummyHeadName;
+        Undo.RegisterCreatedObjectUndo(head, "Create " + DummyHeadName);
         head.transform.SetParent(dummy.transform, false);
         head.transform.localPosition = new Vector3(0f, 1.2f, 0f);
         head.transform.localScale = Vector3.one * 0.6f;
 
-        Undo.AddComponent<Health>(dummy); // default values (100 HP)
+        Health health = Undo.AddComponent<Health>(dummy); // default values (100 HP)
+        EnableDestroyOnDeath(health);
 
         dummy.layer = enemyLayer;
         foreach (Collider col in dummy.GetComponentsInChildren<Collider>(true))
@@ -217,7 +293,7 @@ public static class EnemyGroundworkSetup
             head.GetComponent<Renderer>().sharedMaterial = mat;
         }
 
-        Debug.Log(LogPrefix + "Created " + DummyName + " (with Head collider) at " + position + " on layer " + LayerMask.LayerToName(enemyLayer) + ".");
+        Debug.Log(LogPrefix + "Created " + DummyName + " (with " + DummyHeadName + " collider) at " + position + " on layer " + LayerMask.LayerToName(enemyLayer) + ".");
     }
 
     static Material GetOrCreateDummyMaterial()

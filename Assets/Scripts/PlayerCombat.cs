@@ -15,15 +15,15 @@ public class PlayerCombat : MonoBehaviour
     public float attackCooldown = 0.6f; // how long to wait between attacks
     public float comboResetTime = 1f;   // combo resets if you do not attack for this long
 
-    // Stub: blocking lives on the block branch. Remove when merged.
-    public bool isBlocking => false;
-
     float nextAttackTime = 0f;
     int comboStep = 0;
     float lastAttackTime;
+    HeadLauncher headLauncher; // optional, so the throw click doesn't also swing the sword
 
     void Awake()
     {
+        headLauncher = GetComponent<HeadLauncher>();
+
         if (attackPoint == null)
         {
             Debug.LogWarning("PlayerCombat on " + name + ": Attack Point is not assigned, attacks are disabled.", this);
@@ -40,6 +40,10 @@ public class PlayerCombat : MonoBehaviour
 
         // no mouse (e.g. gamepad only)
         if (Mouse.current == null)
+            return;
+
+        // left mouse throws the head while aiming
+        if (headLauncher != null && headLauncher.IsAiming)
             return;
 
         // attack on left mouse button
@@ -86,25 +90,22 @@ public class PlayerCombat : MonoBehaviour
         foreach (Collider enemy in hitEnemies)
         {
             Health hp = enemy.GetComponentInParent<Health>();
-            // !hp.enabled relies on Health.Die() disabling the component.
-            // Replace with IsDead once the health branch is merged.
-            if (hp != null && hp.enabled)
+            if (hp != null && !hp.IsDead)
             {
                 targets.Add(hp);
             }
         }
 
+        DamageInfo info = new DamageInfo();
+        // third hit in the combo is stronger
+        info.amount = comboStep == 3 ? damage * 2 : damage;
+        info.sourcePosition = transform.position; // the target's front-only block checks against this
+        info.attacker = gameObject;
+        info.unblockable = false;
+
         foreach (Health hp in targets)
         {
-            // third hit in the combo is stronger
-            if (comboStep == 3)
-            {
-                hp.TakeDamage(damage * 2);
-            }
-            else
-            {
-                hp.TakeDamage(damage);
-            }
+            hp.TakeDamage(info);
             Debug.Log("попал по " + hp.name);
         }
     }
