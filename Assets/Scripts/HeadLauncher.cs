@@ -132,13 +132,14 @@ public class HeadLauncher : MonoBehaviour
             if (mouse.leftButton.wasPressedThisFrame)
             {
                 Throw();
+                if (toggleLine) TogglePredictLine(); 
                 _additionalForce = 0f; // reset force
             }
         }
         // put Head back to body and  Change Cam to body , turn off prediction line
         if (!keyboard.fKey.isPressed)
         {
-            FocusBody();
+            if(headController.IsAttached)FocusBody();
             if (toggleLine) TogglePredictLine(); 
             _additionalForce = 0f; // reset force
         }
