@@ -252,14 +252,12 @@ public class HeadController : MonoBehaviour
 
     private void ReadDebugKeys()
     {
-        if (!enableDebugKeys)
+        // Editor and development builds only (isDebugBuild is always true in the Editor).
+        if (!enableDebugKeys || !Debug.isDebugBuild)
         {
             return;
         }
 
-        // Editor and development builds only. The fields above stay outside the #if,
-        // so the serialized layout is the same in every build.
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         Keyboard keyboard = Keyboard.current;
         if (keyboard == null)
         {
@@ -276,6 +274,5 @@ public class HeadController : MonoBehaviour
         {
             Reattach();
         }
-#endif
     }
 }
