@@ -2,18 +2,18 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// боевая система игрока (меч), вид от третьего лица
-// скрипт вешать на игрока
+// player combat system (sword), third-person view
+// attach this script to the player
 public class PlayerCombat : MonoBehaviour
 {
     public Animator animator;
-    public Transform attackPoint; // пустой объект перед игроком, оттуда считается удар
+    public Transform attackPoint; // empty object in front of the player, the hit is measured from here
     public float attackRange = 1.2f;
-    public LayerMask enemyLayers; // слой врагов, чтобы не бить самого себя
+    public LayerMask enemyLayers; // enemy layer, so the player does not hit themselves
 
     public int damage = 20;
-    public float attackCooldown = 0.6f; // сколько ждать между ударами
-    public float comboResetTime = 1f;   // если долго не бить, комбо сбрасывается
+    public float attackCooldown = 0.6f; // how long to wait between attacks
+    public float comboResetTime = 1f;   // combo resets if you do not attack for this long
 
     // Stub: blocking lives on the block branch. Remove when merged.
     public bool isBlocking => false;
@@ -32,7 +32,7 @@ public class PlayerCombat : MonoBehaviour
 
     void Update()
     {
-        // сброс комбо
+        // reset combo
         if (Time.time - lastAttackTime > comboResetTime)
         {
             comboStep = 0;
@@ -42,7 +42,7 @@ public class PlayerCombat : MonoBehaviour
         if (Mouse.current == null)
             return;
 
-        // атака на левую кнопку мыши
+        // attack on left mouse button
         if (Mouse.current.leftButton.wasPressedThisFrame)
         {
             if (Time.time >= nextAttackTime)
@@ -66,13 +66,13 @@ public class PlayerCombat : MonoBehaviour
         }
         lastAttackTime = Time.time;
 
-        // в аниматоре надо сделать триггеры Attack1, Attack2, Attack3
+        // the Animator needs triggers Attack1, Attack2, Attack3
         if (animator != null)
         {
             animator.SetTrigger("Attack" + comboStep);
         }
 
-        // урон чуть позже, чтобы совпало с моментом удара в анимации
+        // deal damage slightly later so it matches the hit moment in the animation
         Invoke("DealDamage", 0.25f);
     }
 
@@ -96,7 +96,7 @@ public class PlayerCombat : MonoBehaviour
 
         foreach (Health hp in targets)
         {
-            // третий удар в комбо сильнее
+            // third hit in the combo is stronger
             if (comboStep == 3)
             {
                 hp.TakeDamage(damage * 2);
@@ -109,7 +109,7 @@ public class PlayerCombat : MonoBehaviour
         }
     }
 
-    // рисует красную сферу удара в редакторе, когда игрок выделен
+    // draws the red attack sphere in the editor when the player is selected
     void OnDrawGizmosSelected()
     {
         if (attackPoint == null)
