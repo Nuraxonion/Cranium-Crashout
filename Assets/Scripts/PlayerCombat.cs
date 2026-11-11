@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -14,37 +15,35 @@ public class PlayerCombat : MonoBehaviour
     public float attackCooldown = 0.6f; // сколько ждать между ударами
     public float comboResetTime = 1f;   // если долго не бить, комбо сбрасывается
 
-    public bool isBlocking = false;
+    // Stub: blocking lives on the block branch. Remove when merged.
+    public bool isBlocking => false;
 
     float nextAttackTime = 0f;
     int comboStep = 0;
     float lastAttackTime;
 
+    void Awake()
+    {
+        if (attackPoint == null)
+        {
+            Debug.LogWarning("PlayerCombat on " + name + ": Attack Point is not assigned, attacks are disabled.", this);
+        }
+    }
+
     void Update()
     {
-        // блок на правую кнопку мыши
-        if (Mouse.current.rightButton.isPressed)
-        {
-            isBlocking = true;
-        }
-        else
-        {
-            isBlocking = false;
-        }
-
-        if (animator != null)
-        {
-            animator.SetBool("Block", isBlocking);
-        }
-
         // сброс комбо
         if (Time.time - lastAttackTime > comboResetTime)
         {
             comboStep = 0;
         }
 
-        // атака на левую кнопку мыши (во время блока бить нельзя)
-        if (Mouse.current.leftButton.wasPressedThisFrame && !isBlocking)
+        // no mouse (e.g. gamepad only)
+        if (Mouse.current == null)
+            return;
+
+        // атака на левую кнопку мыши
+        if (Mouse.current.leftButton.wasPressedThisFrame)
         {
             if (Time.time >= nextAttackTime)
             {
@@ -56,6 +55,10 @@ public class PlayerCombat : MonoBehaviour
 
     void Attack()
     {
+        // warning is logged once in Awake
+        if (attackPoint == null)
+            return;
+
         comboStep++;
         if (comboStep > 3)
         {
@@ -77,22 +80,32 @@ public class PlayerCombat : MonoBehaviour
     {
         Collider[] hitEnemies = Physics.OverlapSphere(attackPoint.position, attackRange, enemyLayers);
 
+        // collect each Health once, even if several of its colliders were hit
+        HashSet<Health> targets = new HashSet<Health>();
+
         foreach (Collider enemy in hitEnemies)
         {
-            Health hp = enemy.GetComponent<Health>();
-            if (hp != null)
+            Health hp = enemy.GetComponentInParent<Health>();
+            // !hp.enabled relies on Health.Die() disabling the component.
+            // Replace with IsDead once the health branch is merged.
+            if (hp != null && hp.enabled)
             {
-                // третий удар в комбо сильнее
-                if (comboStep == 3)
-                {
-                    hp.TakeDamage(damage * 2);
-                }
-                else
-                {
-                    hp.TakeDamage(damage);
-                }
-                Debug.Log("попал по " + enemy.name);
+                targets.Add(hp);
             }
+        }
+
+        foreach (Health hp in targets)
+        {
+            // третий удар в комбо сильнее
+            if (comboStep == 3)
+            {
+                hp.TakeDamage(damage * 2);
+            }
+            else
+            {
+                hp.TakeDamage(damage);
+            }
+            Debug.Log("попал по " + hp.name);
         }
     }
 
