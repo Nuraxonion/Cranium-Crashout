@@ -19,7 +19,10 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float rotationspeed = 500f;
     [SerializeField] Camera _camera;
     [SerializeField] PlayerSettings playerSettings;
-    
+    [Tooltip("How fast a knockback fades out (m/s lost per second).")]
+    [SerializeField] private float knockbackDecay = 10f;
+    private Vector3 _knockback;
+
     
     
     private float lastGroundedTime = float.NegativeInfinity;
@@ -56,8 +59,9 @@ public class PlayerMovement : MonoBehaviour
         CheckInput(worldDirection,keyboard,mouse);
         
         // Apply movement after all calculations
-        _characterController.Move(_moveDirection * Time.deltaTime);
-       
+        _characterController.Move((_moveDirection + _knockback) * Time.deltaTime);
+        _knockback = Vector3.MoveTowards(_knockback, Vector3.zero, knockbackDecay * Time.deltaTime);
+
       
     }
 private void CheckInput(Vector3 input, Keyboard keyboard,Mouse mouse)
@@ -119,6 +123,13 @@ private void CheckInput(Vector3 input, Keyboard keyboard,Mouse mouse)
         
        
        
+    }
+
+    /// <summary>Pushes the player horizontally. force is a velocity (m/s) that fades out.</summary>
+    public void AddKnockback(Vector3 force)
+    {
+        force.y = 0f;
+        _knockback += force;
     }
 
     private bool canJump()

@@ -150,6 +150,165 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1105582634}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &321424290
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -14
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.09
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.35172665
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.93610275
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6013958765577454158, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_Name
+      value: Swordsman 1
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+--- !u!1001 &368582767
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -5
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.09
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 18
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.13505942
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.9908375
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6013958765577454158, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_Name
+      value: Swordsman 3
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+--- !u!1 &425541842
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 425541844}
+  - component: {fileID: 425541843}
+  m_Layer: 0
+  m_Name: AttackCoordinator
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &425541843
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 425541842}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80158dfc6f3ddb3498111659b18bec3d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AttackCoordinator
+  maxAttackers: 2
+--- !u!4 &425541844
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 425541842}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &432455413
 GameObject:
   m_ObjectHideFlags: 0
@@ -317,6 +476,63 @@ SphereCollider:
   serializedVersion: 3
   m_Radius: 0.6
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1001 &582145503
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -12.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.09
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 17
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.31172824
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.9501713
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 195225603565471075, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6013958765577454158, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
+      propertyPath: m_Name
+      value: Swordsman 2
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
 --- !u!1 &687725404
 GameObject:
   m_ObjectHideFlags: 0
@@ -799,6 +1015,7 @@ GameObject:
   - component: {fileID: 1105582638}
   - component: {fileID: 1105582641}
   - component: {fileID: 1105582642}
+  - component: {fileID: 1105582643}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -848,6 +1065,7 @@ MonoBehaviour:
   rotationspeed: 500
   _camera: {fileID: 1019490924}
   playerSettings: {fileID: 11400000, guid: 4b72bd15d06b89546bc624a5569ca687, type: 2}
+  knockbackDecay: 10
 --- !u!143 &1105582636
 CharacterController:
   m_ObjectHideFlags: 0
@@ -1083,6 +1301,19 @@ MonoBehaviour:
   damage: 20
   attackCooldown: 0.6
   comboResetTime: 1
+--- !u!114 &1105582643
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1105582633}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f18b490fce632ae47a599a6361a3da1c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerHitReaction
+  knockbackStrength: 4
 --- !u!1 &1124619005
 GameObject:
   m_ObjectHideFlags: 0
@@ -1778,6 +2009,7 @@ GameObject:
   - component: {fileID: 1777291132}
   - component: {fileID: 1777291131}
   - component: {fileID: 1777291130}
+  - component: {fileID: 1777291134}
   m_Layer: 0
   m_Name: Plane
   m_TagString: Untagged
@@ -1883,6 +2115,38 @@ Transform:
   - {fileID: 432455414}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1777291134
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1777291129}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a5ac11cc976e418e8d13136b07e1f52, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshSurface
+  m_SerializedVersion: 0
+  m_AgentTypeID: 0
+  m_CollectObjects: 2
+  m_Size: {x: 10, y: 10, z: 10}
+  m_Center: {x: 0, y: 2, z: 0}
+  m_LayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967231
+  m_UseGeometry: 1
+  m_DefaultArea: 0
+  m_GenerateLinks: 0
+  m_IgnoreNavMeshAgent: 1
+  m_IgnoreNavMeshObstacle: 1
+  m_OverrideTileSize: 0
+  m_TileSize: 256
+  m_OverrideVoxelSize: 0
+  m_VoxelSize: 0.16666667
+  m_MinRegionArea: 2
+  m_NavMeshData: {fileID: 23800000, guid: ede334dca75970d45b6b0ca07dce52c4, type: 2}
+  m_BuildHeightMesh: 0
 --- !u!1 &1920370456
 GameObject:
   m_ObjectHideFlags: 0
@@ -2508,3 +2772,7 @@ SceneRoots:
   - {fileID: 1019490925}
   - {fileID: 1531715347}
   - {fileID: 1124619010}
+  - {fileID: 425541844}
+  - {fileID: 321424290}
+  - {fileID: 582145503}
+  - {fileID: 368582767}
