@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 33100d8a2a36fae429bd69a219f5c1c3
+guid: ed4be0b48b7afcf4f840f18e967a414c
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
@@ -40,7 +40,7 @@ ModelImporter:
     useSRGBMaterialColor: 1
     sortHierarchyByName: 1
     preBakeConvexCollisionMesh: 0
-    preBakeTriangleCollisionMesh: 0
+    preBakeTriangleCollisionMesh: 1
     importPhysicalCameras: 1
     importVisibility: 1
     importBlendShapes: 1
