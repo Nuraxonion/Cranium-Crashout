@@ -35,7 +35,7 @@ public class Health : MonoBehaviour
     public void TakeDamage(DamageInfo info)
     {
         if (IsDead) return;
-
+        
         if (isBlocking)
         {
             if (IsInFrontCone(info.sourcePosition, threshold))
