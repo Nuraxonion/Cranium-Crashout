@@ -1,9 +1,9 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// <summary>
-/// Mouse-driven orbit camera. The target can be swapped at runtime,
-/// e.g. from the player's body to a detached head.
+/// Orbit camera driven by the Look input action (mouse or right stick). The target can be
+/// swapped at runtime, e.g. from the player's body to a detached head.
+/// Mouse: degrees per pixel moved this frame. Stick: degrees per second at full tilt.
 /// </summary>
 public class ThirdPersonCamera : MonoBehaviour
 {
@@ -18,7 +18,7 @@ public class ThirdPersonCamera : MonoBehaviour
     [Tooltip("Distance held behind the target.")]
     [SerializeField] private float distance = 4.5f;
 
-    [Tooltip("Degrees of rotation per pixel of mouse movement.")]
+    [Tooltip("Mouse: degrees of rotation per pixel of mouse movement.")]
     [SerializeField] private float sensitivity = 0.12f;
 
     [Tooltip("Lowest the camera can look from (negative looks down from above).")]
@@ -27,7 +27,18 @@ public class ThirdPersonCamera : MonoBehaviour
     [Tooltip("Highest the camera can look from.")]
     [SerializeField] private float maxPitch = 70f;
 
+    [Tooltip("Mouse: invert up/down.")]
     [SerializeField] private bool invertY;
+
+    [Header("Gamepad look")]
+    [Tooltip("Right stick: degrees per second at full tilt.")]
+    [SerializeField] private float stickSensitivity = 180f;
+
+    [Tooltip("Right stick: invert up/down.")]
+    [SerializeField] private bool invertStickY;
+
+    [Tooltip("Right stick: tilt below this (0..1) is ignored, on top of the Input System's own stick deadzone. The rest is rescaled, so there's no jump at the edge.")]
+    [SerializeField, Range(0f, 0.5f)] private float stickDeadzone = 0.1f;
 
     [Header("Follow")]
     [Tooltip("Seconds of catch-up lag. 0 follows rigidly.")]
@@ -123,10 +134,8 @@ public class ThirdPersonCamera : MonoBehaviour
             return;
         }
 
-        if (Cursor.lockState == CursorLockMode.Locked)
-        {
-            ApplyLookInput();
-        }
+        // Mouse look needs a locked cursor; stick look works either way (checked inside).
+        ApplyLookInput();
 
         // Both pivots are read live, so a blend that starts mid-throw tracks the moving
         // head instead of gliding toward a stale point.
@@ -300,28 +309,51 @@ public class ThirdPersonCamera : MonoBehaviour
 
     private void ApplyLookInput()
     {
-        Mouse mouse = Mouse.current;
-        if (mouse == null)
+        Vector2 look = GameInput.Look.ReadValue<Vector2>();
+        if (look == Vector2.zero)
         {
             return;
         }
 
-        Vector2 delta = mouse.delta.ReadValue();
-        yaw += delta.x * sensitivity;
-        pitch += (invertY ? delta.y : -delta.y) * sensitivity;
+        if (GameInput.IsFromGamepad(GameInput.Look))
+        {
+            // Stick: a rate, so scale by time.
+            look = ApplyStickDeadzone(look, stickDeadzone);
+            float step = stickSensitivity * Time.deltaTime;
+            yaw += look.x * step;
+            pitch += (invertStickY ? look.y : -look.y) * step;
+        }
+        else if (Cursor.lockState == CursorLockMode.Locked)
+        {
+            // Mouse: already a per-frame movement, so no deltaTime.
+            yaw += look.x * sensitivity;
+            pitch += (invertY ? look.y : -look.y) * sensitivity;
+        }
+
         pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
+    }
+
+    /// <summary>Radial deadzone: zero below the threshold, then rescaled to 0..1.</summary>
+    private static Vector2 ApplyStickDeadzone(Vector2 value, float deadzone)
+    {
+        float magnitude = value.magnitude;
+        if (magnitude <= deadzone)
+        {
+            return Vector2.zero;
+        }
+        float scaled = Mathf.Clamp01((magnitude - deadzone) / (1f - deadzone));
+        return value / magnitude * scaled;
     }
 
     private void HandleCursorToggle()
     {
-        Keyboard keyboard = Keyboard.current;
-        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+        if (GameInput.UnlockCursor.WasPressedThisFrame())
         {
             SetCursorLocked(false);
         }
 
-        Mouse mouse = Mouse.current;
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
+        // Any attack press (left mouse / RT) locks the cursor again, as the left click did before.
+        if (GameInput.Attack.WasPressedThisFrame() && Cursor.lockState != CursorLockMode.Locked)
         {
             SetCursorLocked(true);
         }
