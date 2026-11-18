@@ -122,7 +122,7 @@ public class PlayerCombat : MonoBehaviour
         foreach (Health hp in targets)
         {
             hp.TakeDamage(info);
-            Debug.Log("попал по " + hp.name);
+            Debug.Log("Hit " + hp.name);
         }
 
         OnAttackResolved?.Invoke(attackPoint.position, attackRange, new List<Health>(targets));
