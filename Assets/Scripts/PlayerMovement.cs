@@ -104,7 +104,13 @@ private void CheckInput(Vector3 input, Keyboard keyboard, bool blockHeld)
         
         // Keyboard and mouse may be missing (gamepad only): treat their buttons as not pressed.
         bool isRunning = keyboard != null && keyboard.leftShiftKey.isPressed;
-        float speed = _canMove ? (isRunning ? runSpeed : walkSpeed) : 0f;
+        bool isCrouching = keyboard != null && keyboard.leftCtrlKey.isPressed && _canMove;
+
+        // The speed fields are never overwritten, so Inspector values (also changed in Play mode) always apply.
+        float speed = !_canMove ? 0f
+            : isCrouching ? crouchSpeed
+            : isRunning ? runSpeed
+            : walkSpeed;
 
         float y = _moveDirection.y;
         _moveDirection = input * speed;
@@ -135,18 +141,7 @@ private void CheckInput(Vector3 input, Keyboard keyboard, bool blockHeld)
             _moveDirection.y -= gravity * Time.deltaTime;
         }
 
-        if (keyboard != null && keyboard.leftCtrlKey.isPressed && _canMove)
-        {
-            _characterController.height = crouchHeight;
-            walkSpeed = crouchSpeed;
-            runSpeed = crouchSpeed;
-        }
-        else
-        {
-            _characterController.height = defaultHeight;
-            walkSpeed = 6f;
-            runSpeed = 12f;
-        }
+        _characterController.height = isCrouching ? crouchHeight : defaultHeight;
 
         if (!_health) return;
         if (blockHeld)
