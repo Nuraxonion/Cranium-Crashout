@@ -1012,10 +1012,10 @@ GameObject:
   - component: {fileID: 1105582635}
   - component: {fileID: 1105582637}
   - component: {fileID: 1105582639}
-  - component: {fileID: 1105582638}
   - component: {fileID: 1105582641}
   - component: {fileID: 1105582642}
   - component: {fileID: 1105582643}
+  - component: {fileID: 1105582644}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -1052,19 +1052,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 92aef95a65616844f99f0b5145cc51f1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
+  moveDeadzone: 0.15
+  combatTurnSpeed: 1080
+  attackFacingHold: 0.3
   walkSpeed: 6
   runSpeed: 12
   jumpPower: 7
   coyoteTime: 0.12
   groundedStick: -2
   gravity: 10
-  lookXLimit: 45
   defaultHeight: 2
   crouchHeight: 1
   crouchSpeed: 3
   rotationspeed: 500
   _camera: {fileID: 1019490924}
-  playerSettings: {fileID: 11400000, guid: 4b72bd15d06b89546bc624a5569ca687, type: 2}
   knockbackDecay: 10
 --- !u!143 &1105582636
 CharacterController:
@@ -1121,22 +1122,6 @@ MonoBehaviour:
   headSocket: {fileID: 1659499370}
   throwCam: {fileID: 1958540629}
   throwSocket: {fileID: 1550829216}
---- !u!114 &1105582638
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1105582633}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ba77d9c4f60929a43ab79d2c481bb567, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrajectoryPredictor
-  hitMarker: {fileID: 0}
-  maxPoints: 70
-  increment: 0.025
-  rayOverlap: 1.1
 --- !u!120 &1105582639
 LineRenderer:
   serializedVersion: 3
@@ -1259,7 +1244,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ba77d9c4f60929a43ab79d2c481bb567, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrajectoryPredictor
-  hitMarker: {fileID: 0}
   maxPoints: 70
   increment: 0.025
   rayOverlap: 1.1
@@ -1314,6 +1298,30 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerHitReaction
   knockbackStrength: 4
+--- !u!114 &1105582644
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1105582633}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b6596601af923b49bbc1b5cdf14387d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CombatDebugDraw
+  showDebug: 1
+  showAttack: 1
+  showBlock: 1
+  toggleKey: 96
+  lineWidth: 0.03
+  attackDisplayTime: 0.4
+  blockFlashTime: 0.3
+  blockConeLength: 2
+  attackMissColor: {r: 1, g: 0, b: 0, a: 1}
+  attackHitColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+  blockColor: {r: 0.2, g: 0.4, b: 1, a: 1}
+  blockFlashColor: {r: 0, g: 1, b: 1, a: 1}
 --- !u!1 &1124619005
 GameObject:
   m_ObjectHideFlags: 0
