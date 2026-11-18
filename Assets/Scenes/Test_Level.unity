@@ -1019,6 +1019,7 @@ GameObject:
   - component: {fileID: 1105582643}
   - component: {fileID: 1105582644}
   - component: {fileID: 1105582645}
+  - component: {fileID: 1105582646}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -1339,6 +1340,26 @@ MonoBehaviour:
   attackHitColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
   blockColor: {r: 0.2, g: 0.4, b: 1, a: 1}
   blockFlashColor: {r: 0, g: 1, b: 1, a: 1}
+--- !u!114 &1105582646
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1105582633}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e75731240c7cd75e1ba9cb051549ee1c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerHealthBar
+  health: {fileID: 0}
+  barSize: {x: 30, y: 300}
+  margin: {x: 40, y: 40}
+  fillColor: {r: 0.85, g: 0.1, b: 0.1, a: 1}
+  backgroundColor: {r: 0.1, g: 0.1, b: 0.1, a: 0.75}
+  smoothingSpeed: 2
+  sortingOrder: 10
+  fillImage: {fileID: 0}
 --- !u!1 &1124619005
 GameObject:
   m_ObjectHideFlags: 0
