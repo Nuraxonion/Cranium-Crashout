@@ -32,6 +32,9 @@ public class Health : MonoBehaviour
     /// <summary>Raised once, when HP reaches 0.</summary>
     public event Action OnDied;
 
+    /// <summary>Raised whenever HP changes: (current, max). Fired by damage now; healing should fire it too.</summary>
+    public event Action<float, float> OnHealthChanged;
+
     void Awake()
     {
         currentHealth = maxHealth;
@@ -97,6 +100,7 @@ public class Health : MonoBehaviour
     {
         currentHealth = Mathf.Max(0f, currentHealth - info.amount);
         Debug.Log($"{gameObject.name} Took {info.amount} damage. Hp: {currentHealth}");
+        OnHealthChanged?.Invoke(currentHealth, maxHealth);
 
         if (animator != null) animator.SetTrigger("Hit");
         OnDamaged?.Invoke(info);
