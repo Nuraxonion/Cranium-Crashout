@@ -20,6 +20,9 @@ public class PlayerCombat : MonoBehaviour
     float lastAttackTime;
     HeadLauncher headLauncher; // optional, so the throw click doesn't also swing the sword
 
+    /// <summary>Raised every time the hit check runs: sphere center, radius, and the targets that were hit. Used by CombatDebugDraw.</summary>
+    public event System.Action<Vector3, float, List<Health>> OnAttackResolved;
+
     void Awake()
     {
         headLauncher = GetComponent<HeadLauncher>();
@@ -108,6 +111,8 @@ public class PlayerCombat : MonoBehaviour
             hp.TakeDamage(info);
             Debug.Log("попал по " + hp.name);
         }
+
+        OnAttackResolved?.Invoke(attackPoint.position, attackRange, new List<Health>(targets));
     }
 
     // draws the red attack sphere in the editor when the player is selected
