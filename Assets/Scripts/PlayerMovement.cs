@@ -2,24 +2,24 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>How the character turns while walking.</summary>
-public enum RotationMode
-{
-    /// <summary>Face the camera's horizontal direction while moving; strafe with A/D, walk backwards with S.</summary>
-    FaceCamera,
-    /// <summary>Turn toward the direction of movement (the old behaviour).</summary>
-    FaceMovement
-}
-
+/// <summary>
+/// Camera-relative movement with combat-aware rotation:
+/// free movement turns toward the walk direction; aiming the head, blocking and attacking
+/// face the camera's yaw instead, so WASD strafes and walks backwards during them.
+/// Standing still outside combat never turns the body, so the camera can orbit freely.
+/// </summary>
 [RequireComponent(typeof(CharacterController))]
 public class PlayerMovement : MonoBehaviour
 {
     [Header("Rotation")]
-    [Tooltip("FaceCamera: face the camera yaw while moving and stand still otherwise. FaceMovement: turn toward the walk direction. Aiming the head always faces the camera, whatever this is set to.")]
-    [SerializeField] private RotationMode rotationMode = RotationMode.FaceCamera;
-
     [Tooltip("Input below this length (0..1) counts as no input, so stick drift neither moves nor turns the character.")]
     [SerializeField, Range(0f, 0.5f)] private float moveDeadzone = 0.15f;
+
+    [Tooltip("Turn speed (degrees per second) toward the camera direction while aiming the head, blocking or attacking. On an attack the turn also speeds up if needed, so the body always faces the camera when the hit check runs.")]
+    [SerializeField] private float combatTurnSpeed = 1080f;
+
+    [Tooltip("How long the body keeps facing the camera direction after an attack's hit check (s).")]
+    [SerializeField] private float attackFacingHold = 0.3f;
 
     public float walkSpeed = 6f;
     public float runSpeed = 12f;
@@ -45,8 +45,24 @@ public class PlayerMovement : MonoBehaviour
     private CharacterController _characterController;
     private Health _health;
     private HeadLauncher _headLauncher; // optional: while it aims, the body faces the camera
+    private PlayerCombat _playerCombat; // optional: during an attack, the body faces the camera
 
     private bool _canMove = true;
+
+    void Awake()
+    {
+        _playerCombat = GetComponent<PlayerCombat>();
+    }
+
+    void OnEnable()
+    {
+        if (_playerCombat != null) _playerCombat.HitCheckStarting += FaceCameraNow;
+    }
+
+    void OnDisable()
+    {
+        if (_playerCombat != null) _playerCombat.HitCheckStarting -= FaceCameraNow;
+    }
 
     void Start()
     {
@@ -71,8 +87,11 @@ public class PlayerMovement : MonoBehaviour
         if (_camera)
             worldDirection = Quaternion.Euler(0f, _camera.transform.eulerAngles.y, 0f) * input;
 
-        ApplyRotation(worldDirection, isMoving);
-        CheckInput(worldDirection,keyboard,mouse);
+        // Read once, used for both the block itself (CheckInput) and the facing (ApplyRotation).
+        bool blockHeld = _health != null && mouse != null && mouse.rightButton.isPressed;
+
+        ApplyRotation(worldDirection, isMoving, blockHeld);
+        CheckInput(worldDirection,keyboard,blockHeld);
         
         // Apply movement after all calculations
         _characterController.Move((_moveDirection + _knockback) * Time.deltaTime);
@@ -80,7 +99,7 @@ public class PlayerMovement : MonoBehaviour
 
       
     }
-private void CheckInput(Vector3 input, Keyboard keyboard,Mouse mouse)
+private void CheckInput(Vector3 input, Keyboard keyboard, bool blockHeld)
     {
         
         // Keyboard and mouse may be missing (gamepad only): treat their buttons as not pressed.
@@ -121,7 +140,7 @@ private void CheckInput(Vector3 input, Keyboard keyboard,Mouse mouse)
         }
 
         if (!_health) return;
-        if (mouse != null && mouse.rightButton.isPressed)
+        if (blockHeld)
         {
             _health.Blocking();
         }
@@ -150,38 +169,90 @@ private void CheckInput(Vector3 input, Keyboard keyboard,Mouse mouse)
         return Vector3.ClampMagnitude(new Vector3(move.x, 0f, move.y), 1f);
     }
 
+    /// <summary>
+    /// Rotation priority: aiming the head, blocking, attacking (all face the camera yaw at
+    /// combatTurnSpeed), then free movement (faces the walk direction at rotationspeed),
+    /// then standing still (no rotation, so the camera can orbit freely).
+    /// Applied directly to the transform in Update; the player has no Rigidbody, so child
+    /// transforms such as the attack point follow immediately.
+    /// </summary>
     /// <param name="worldDirection">Camera-relative move direction (zero when not moving).</param>
     /// <param name="isMoving">True if the input is outside the deadzone.</param>
-    private void ApplyRotation(Vector3 worldDirection, bool isMoving)
+    /// <param name="blockHeld">True while the block input is held.</param>
+    private void ApplyRotation(Vector3 worldDirection, bool isMoving, bool blockHeld)
     {
         if (!_camera) return;
 
-        Vector3 facing;
-
-        // Aiming the head overrides the rotation mode: the throw socket and the throw camera
-        // sit on the body's right shoulder, so the body must face where the camera aims.
+        // The throw socket and throw camera sit on the body's right shoulder, so aiming
+        // needs the body to face where the camera aims.
         bool isAiming = _headLauncher != null && _headLauncher.IsAiming;
 
-        if (isAiming || (rotationMode == RotationMode.FaceCamera && isMoving))
+        if (isAiming || blockHeld || IsInAttackFacing())
         {
-            // Camera yaw only: flatten the forward vector so pitch never tilts the body.
-            facing = Vector3.ProjectOnPlane(_camera.transform.forward, Vector3.up);
-        }
-        else if (rotationMode == RotationMode.FaceMovement && isMoving)
-        {
-            facing = worldDirection;
-        }
-        else
-        {
-            // Standing still: don't turn, so the camera can orbit freely around the character.
+            float speed = combatTurnSpeed;
+
+            // Deadline turn: if combatTurnSpeed is too slow to finish before the hit check,
+            // speed up just enough to arrive in time. FaceCameraNow is the hard guarantee.
+            if (IsInAttackFacing())
+            {
+                float timeToHit = _playerCombat.AttackStartTime + PlayerCombat.HitDelay - Time.time;
+                if (timeToHit > 0f && TryGetCameraYawRotation(out Quaternion target))
+                {
+                    float remaining = Quaternion.Angle(transform.rotation, target);
+                    speed = Mathf.Max(speed, remaining / timeToHit);
+                }
+            }
+
+            TurnTowardCamera(speed * Time.deltaTime);
             return;
         }
 
-        if (facing.sqrMagnitude < 0.0001f) return;
+        if (isMoving && worldDirection.sqrMagnitude > 0.0001f)
+        {
+            var targetRotation = Quaternion.LookRotation(worldDirection, Vector3.up);
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation, targetRotation, rotationspeed * Time.deltaTime);
+        }
 
-        var targetRotation = Quaternion.LookRotation(facing, Vector3.up);
-        transform.rotation = Quaternion.RotateTowards(
-            transform.rotation, targetRotation, rotationspeed * Time.deltaTime);
+        // Standing still: don't turn, so the camera can orbit freely around the character.
+    }
+
+    /// <summary>True from the attack click until the hit check plus attackFacingHold.</summary>
+    private bool IsInAttackFacing()
+    {
+        return _playerCombat != null
+            && Time.time < _playerCombat.AttackStartTime + PlayerCombat.HitDelay + attackFacingHold;
+    }
+
+    /// <summary>The body rotation that faces the camera's yaw (pitch ignored).</summary>
+    private bool TryGetCameraYawRotation(out Quaternion rotation)
+    {
+        rotation = transform.rotation;
+        if (!_camera) return false;
+
+        Vector3 facing = Vector3.ProjectOnPlane(_camera.transform.forward, Vector3.up);
+        if (facing.sqrMagnitude < 0.0001f) return false;
+
+        rotation = Quaternion.LookRotation(facing, Vector3.up);
+        return true;
+    }
+
+    private void TurnTowardCamera(float maxDegrees)
+    {
+        if (TryGetCameraYawRotation(out Quaternion target))
+        {
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, target, maxDegrees);
+        }
+    }
+
+    /// <summary>
+    /// Called by PlayerCombat right before the hit check reads the attack point. Snaps any
+    /// angle the deadline turn hasn't covered yet (normally none), so the swing always goes
+    /// where the camera looks, whatever order Update and the delayed hit check run in.
+    /// </summary>
+    private void FaceCameraNow()
+    {
+        TurnTowardCamera(360f);
     }
 
     /// <summary>Pushes the player horizontally. force is a velocity (m/s) that fades out.</summary>
