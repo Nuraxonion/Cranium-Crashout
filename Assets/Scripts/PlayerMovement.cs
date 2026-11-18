@@ -110,21 +110,30 @@ private void CheckInput(Vector3 input, Keyboard keyboard, bool blockHeld)
         _moveDirection = input * speed;
         _moveDirection.y = y;
         
-        if (keyboard != null && keyboard.spaceKey.isPressed && _canMove && _characterController.isGrounded && canJump())
+        bool grounded = _characterController.isGrounded;
+        if (grounded)
+        {
+            lastGroundedTime = Time.time;
+        }
+
+        // Coyote time: a jump still counts shortly after walking off a ledge. Clearing
+        // lastGroundedTime on the jump is what stops a second jump in the air.
+        if (keyboard != null && keyboard.spaceKey.isPressed && _canMove && canJump())
+        {
             _moveDirection.y = jumpPower;
-            lastGroundedTime = float.NegativeInfinity; 
-
-            
-            if (_characterController.isGrounded)
+            lastGroundedTime = float.NegativeInfinity;
+        }
+        else if (grounded)
+        {
+            if (_moveDirection.y < 0f)
             {
-                lastGroundedTime = Time.time;
-
-                if (_moveDirection.y < 0f)
-                {
-                    _moveDirection.y = groundedStick;
-                }
+                _moveDirection.y = groundedStick;
             }
-        else _moveDirection.y -= gravity * Time.deltaTime;
+        }
+        else
+        {
+            _moveDirection.y -= gravity * Time.deltaTime;
+        }
 
         if (keyboard != null && keyboard.leftCtrlKey.isPressed && _canMove)
         {
