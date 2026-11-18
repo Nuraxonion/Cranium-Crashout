@@ -184,7 +184,13 @@ public class HeadLauncher : MonoBehaviour
     /// <summary>Launches the head along the current aim.</summary>
     public void Throw()
     {
-        headController.Detach(ComputeLaunchDirection() * (launchForce+_additionalForce));
+        headController.Detach(ComputeLaunchForce());
+    }
+
+    /// <summary>The impulse a throw applies right now. Shared by Throw and the aim arc.</summary>
+    private Vector3 ComputeLaunchForce()
+    {
+        return ComputeLaunchDirection() * (launchForce + _additionalForce);
     }
 
     /// <summary>
@@ -246,10 +252,15 @@ public class HeadLauncher : MonoBehaviour
         
         ProjectileProperties properties = new ProjectileProperties();
 
-        properties.direction = ComputeLaunchDirection();
+        // Exactly the velocity Detach will give the head, including the body's running speed.
+        // It already accounts for the head's mass, so the predictor gets mass 1
+        // (it computes velocity = initialSpeed / mass * direction).
+        Vector3 launchVelocity = headController.ComputeLaunchVelocity(ComputeLaunchForce());
+
+        properties.direction = launchVelocity.normalized;
         properties.initialPosition = Head.position;
-        properties.initialSpeed = launchForce+_additionalForce;
-        properties.mass = Head.mass;
+        properties.initialSpeed = launchVelocity.magnitude;
+        properties.mass = 1f;
         properties.LinearDamping = Head.linearDamping;
 
         return properties;
