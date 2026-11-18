@@ -42,7 +42,6 @@ public class HeadLauncher : MonoBehaviour
     [Header("References")]
     [SerializeField] private HeadController headController;
     [SerializeField] private ThirdPersonCamera cameraRig;
-    private bool toggleLine = false;
     [Tooltip("What the camera returns to when the head is back on. Usually the body root.")]
     [SerializeField] private Transform bodyTarget;
     [SerializeField] private Transform headSocket;
@@ -109,21 +108,18 @@ public class HeadLauncher : MonoBehaviour
         Mouse mouse = Mouse.current;
         if (keyboard == null || mouse == null || headController == null)
         {
-            IsAiming = false;
+            SetAiming(false);
             return;
         }
         float scroll = mouse.scroll.ReadValue().y;
 
         // Set before a possible throw, so it stays true for the whole frame of the throw click.
-        IsAiming = keyboard.fKey.isPressed && headController.IsAttached && Head;
+        SetAiming(keyboard.fKey.isPressed && headController.IsAttached && Head);
 
         // Throw only. Once the head is off, you walk the body over to it to get it back.
         if (IsAiming)
         {
-            // Change to Throw Camera & Show Prediction line
-            if (Head.transform.parent != throwCam) FocusThrow();
             Predict();
-            if (!toggleLine) TogglePredictLine(); 
             if (scroll > 0f)
             {
 
@@ -139,16 +135,11 @@ public class HeadLauncher : MonoBehaviour
             if (mouse.leftButton.wasPressedThisFrame)
             {
                 Throw();
-                if (toggleLine) TogglePredictLine(); 
+                trajectoryPredictor.SetTrajectoryVisible(false);
                 _additionalForce = 0f; // reset force
+                // IsAiming stays true for the rest of this frame; next frame the head is
+                // detached, so SetAiming(false) ends aiming without touching head or camera.
             }
-        }
-        // put Head back to body and  Change Cam to body , turn off prediction line
-        if (!keyboard.fKey.isPressed)
-        {
-            if(headController.IsAttached)FocusBody();
-            if (toggleLine) TogglePredictLine(); 
-            _additionalForce = 0f; // reset force
         }
 
         // Respawn. Deliberately Reattach rather than TryPickUp, so it bypasses the pickup
@@ -156,6 +147,37 @@ public class HeadLauncher : MonoBehaviour
         if (keyboard.rKey.wasPressedThisFrame)
         {
             headController.Reattach();
+        }
+    }
+
+    /// <summary>
+    /// Acts only when aiming starts or ends, never every frame: calling SetTarget each frame
+    /// restarted the camera's target blend and cut every glide back to the body short.
+    /// </summary>
+    private void SetAiming(bool aiming)
+    {
+        if (aiming == IsAiming)
+        {
+            return;
+        }
+        IsAiming = aiming;
+
+        if (aiming)
+        {
+            // Head onto the throw socket, camera over the shoulder, arc on.
+            FocusThrow();
+            trajectoryPredictor.SetTrajectoryVisible(true);
+            return;
+        }
+
+        trajectoryPredictor.SetTrajectoryVisible(false);
+        _additionalForce = 0f;
+
+        // Only an aim cancelled with the head still on goes back to the body. A thrown or
+        // knocked-off head is left alone: OnDetached already moved the camera to it.
+        if (headController != null && headController.IsAttached)
+        {
+            FocusBody();
         }
     }
 
@@ -219,12 +241,6 @@ public class HeadLauncher : MonoBehaviour
         trajectoryPredictor.PredictTrajectory(ProjectileData());
     }
 
-    void TogglePredictLine()
-    {
-        toggleLine = !toggleLine;
-        trajectoryPredictor.SetTrajectoryVisible(toggleLine);
-    }
- 
     ProjectileProperties ProjectileData()
     {
         
