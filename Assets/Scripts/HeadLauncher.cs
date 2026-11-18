@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// <summary>
 /// Throws the head along the camera's aim and hands the camera over to it.
@@ -69,8 +68,14 @@ public class HeadLauncher : MonoBehaviour
         set => bodyTarget = value;
     }
 
-    /// <summary>True while F is held and the head is still attached (aiming a throw).</summary>
+    /// <summary>True while the aim input is held and the head is still attached (aiming a throw).</summary>
     public bool IsAiming { get; private set; }
+
+    /// <summary>
+    /// Aim input held (F / LB) with the head attached, read straight from the input this frame.
+    /// Unlike IsAiming it doesn't depend on whether this script's Update has run yet.
+    /// </summary>
+    public bool IsAimHeld => headController != null && headController.IsAttached && Head && GameInput.AimHead.IsPressed();
 
     private void OnEnable()
     {
@@ -103,36 +108,33 @@ public class HeadLauncher : MonoBehaviour
 
     private void Update()
     {
-        
-        Keyboard keyboard = Keyboard.current;
-        Mouse mouse = Mouse.current;
-        if (keyboard == null || mouse == null || headController == null)
+        if (headController == null)
         {
             SetAiming(false);
             return;
         }
-        float scroll = mouse.scroll.ReadValue().y;
 
         // Set before a possible throw, so it stays true for the whole frame of the throw click.
-        SetAiming(keyboard.fKey.isPressed && headController.IsAttached && Head);
+        SetAiming(IsAimHeld);
 
         // Throw only. Once the head is off, you walk the body over to it to get it back.
         if (IsAiming)
         {
             Predict();
-            if (scroll > 0f)
-            {
 
+            // One step per scroll notch / D-pad press.
+            if (GameInput.ThrowForceUp.WasPressedThisFrame())
+            {
                 _additionalForce += forceIncreaseRate;
             }
-            else if (scroll < 0f)
+            else if (GameInput.ThrowForceDown.WasPressedThisFrame())
             {
                 _additionalForce -= forceIncreaseRate;
             }
             _additionalForce= Mathf.Clamp(_additionalForce,0f,maxForce);
-            
-            
-            if (mouse.leftButton.wasPressedThisFrame)
+
+
+            if (GameInput.Attack.WasPressedThisFrame())
             {
                 Throw();
                 trajectoryPredictor.SetTrajectoryVisible(false);
@@ -144,7 +146,7 @@ public class HeadLauncher : MonoBehaviour
 
         // Respawn. Deliberately Reattach rather than TryPickUp, so it bypasses the pickup
         // cooldown and always works — it exists to rescue a demo, not to be balanced.
-        if (keyboard.rKey.wasPressedThisFrame)
+        if (GameInput.RespawnHead.WasPressedThisFrame())
         {
             headController.Reattach();
         }
