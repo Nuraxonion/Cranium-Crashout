@@ -1306,7 +1306,7 @@ MonoBehaviour:
   meshA: {fileID: 2989641090390987677, guid: 875b49fc617cec94596870a067b86f17, type: 3}
   meshB: {fileID: 2926764435487204312, guid: ef20d1276b6275742bdfaa1adf712a40, type: 3}
   meshFilter: {fileID: 1094456095}
-  meshBOffset: {x: 0, y: 0.1, z: -0.3}
+  meshBOffset: {x: 0, y: 0, z: -0.3}
   head: {fileID: 1515825946}
 --- !u!114 &1105582643
 MonoBehaviour:
