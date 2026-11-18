@@ -30013,11 +30013,11 @@ MonoBehaviour:
   combatTurnSpeed: 1080
   attackFacingHold: 0.3
   walkSpeed: 6
-  runSpeed: 12
+  runSpeed: 8
   jumpPower: 7
   coyoteTime: 0.12
   groundedStick: -2
-  gravity: 10
+  gravity: 15
   defaultHeight: 2
   crouchHeight: 1
   crouchSpeed: 3
