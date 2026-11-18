@@ -26994,6 +26994,9 @@ MonoBehaviour:
   minPitch: -30
   maxPitch: 70
   invertY: 0
+  stickSensitivity: 180
+  invertStickY: 0
+  stickDeadzone: 0.1
   followSmoothTime: 0.05
   targetSwitchTime: 0.45
   minWorldHeight: 0.5
@@ -29973,6 +29976,8 @@ GameObject:
   - component: {fileID: 1105582643}
   - component: {fileID: 1105582644}
   - component: {fileID: 1105582645}
+  - component: {fileID: 1105582647}
+  - component: {fileID: 1105582646}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -30012,6 +30017,7 @@ MonoBehaviour:
   moveDeadzone: 0.15
   combatTurnSpeed: 1080
   attackFacingHold: 0.3
+  gamepadToggleSprintCrouch: 1
   walkSpeed: 6
   runSpeed: 8
   jumpPower: 7
@@ -30289,6 +30295,50 @@ MonoBehaviour:
   smoothingSpeed: 2
   sortingOrder: 10
   fillImage: {fileID: 0}
+--- !u!114 &1105582646
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1105582633}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b6596601af923b49bbc1b5cdf14387d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CombatDebugDraw
+  showDebug: 1
+  showAttack: 1
+  showBlock: 1
+  lineWidth: 0.03
+  attackDisplayTime: 0.4
+  blockFlashTime: 0.3
+  blockConeLength: 2
+  attackMissColor: {r: 1, g: 0, b: 0, a: 1}
+  attackHitColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+  blockColor: {r: 0.2, g: 0.4, b: 1, a: 1}
+  blockFlashColor: {r: 0, g: 1, b: 1, a: 1}
+--- !u!114 &1105582647
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1105582633}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbcf3dc6510be00523ebe551ca358c2c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ControlsOverlay
+  fontSize: 18
+  topMargin: 12
+  padding: {x: 18, y: 8}
+  textColor: {r: 0.85, g: 0.85, b: 0.85, a: 1}
+  keyColor: {r: 1, g: 0.85, b: 0.4, a: 1}
+  backgroundColor: {r: 0, g: 0, b: 0, a: 0.55}
+  visibleOnStart: 1
+  sortingOrder: 20
+  playerMovement: {fileID: 0}
 --- !u!1 &1112977351
 GameObject:
   m_ObjectHideFlags: 0
