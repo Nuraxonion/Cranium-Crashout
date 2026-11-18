@@ -1,6 +1,5 @@
 
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// <summary>
 /// Camera-relative movement with combat-aware rotation:
@@ -20,6 +19,10 @@ public class PlayerMovement : MonoBehaviour
 
     [Tooltip("How long the body keeps facing the camera direction after an attack's hit check (s).")]
     [SerializeField] private float attackFacingHold = 0.3f;
+
+    [Header("Gamepad")]
+    [Tooltip("On a gamepad, Sprint (L3) and Crouch (B) toggle instead of having to be held: your thumbs are on the sticks. Sprint switches off when you stop moving. Keyboard keys are always held.")]
+    [SerializeField] private bool gamepadToggleSprintCrouch = true;
 
     public float walkSpeed = 6f;
     public float runSpeed = 12f;
@@ -46,6 +49,11 @@ public class PlayerMovement : MonoBehaviour
     private PlayerCombat _playerCombat; // optional: during an attack, the body faces the camera
 
     private bool _canMove = true;
+    private bool _sprintToggled; // gamepad toggle state
+    private bool _crouchToggled; // gamepad toggle state
+
+    /// <summary>True if Sprint/Crouch toggle on a gamepad (for the controls overlay).</summary>
+    public bool GamepadTogglesSprintCrouch => gamepadToggleSprintCrouch;
 
     void Awake()
     {
@@ -74,10 +82,7 @@ public class PlayerMovement : MonoBehaviour
     void Update()
     {
 
-        var keyboard = Keyboard.current;
-        var mouse = Mouse.current;
-
-        Vector3 input = ReadMoveInput(keyboard, Gamepad.current);
+        Vector3 input = ReadMoveInput();
         bool isMoving = input.magnitude > moveDeadzone;
         if (!isMoving) input = Vector3.zero;
 
@@ -86,10 +91,11 @@ public class PlayerMovement : MonoBehaviour
             worldDirection = Quaternion.Euler(0f, _camera.transform.eulerAngles.y, 0f) * input;
 
         // Read once, used for both the block itself (CheckInput) and the facing (ApplyRotation).
-        bool blockHeld = _health != null && mouse != null && mouse.rightButton.isPressed;
+        bool blockHeld = _health != null && GameInput.Block.IsPressed();
 
         ApplyRotation(worldDirection, isMoving, blockHeld);
-        CheckInput(worldDirection,keyboard,blockHeld);
+        UpdateGamepadToggles(isMoving);
+        CheckInput(worldDirection,blockHeld);
         
         // Apply movement after all calculations
         _characterController.Move((_moveDirection + _knockback) * Time.deltaTime);
@@ -97,12 +103,12 @@ public class PlayerMovement : MonoBehaviour
 
       
     }
-private void CheckInput(Vector3 input, Keyboard keyboard, bool blockHeld)
+private void CheckInput(Vector3 input, bool blockHeld)
     {
-        
-        // Keyboard and mouse may be missing (gamepad only): treat their buttons as not pressed.
-        bool isRunning = keyboard != null && keyboard.leftShiftKey.isPressed;
-        bool isCrouching = keyboard != null && keyboard.leftCtrlKey.isPressed && _canMove;
+
+        // Keyboard keys are held; with the gamepad toggles on, gamepad presses only flip the toggles.
+        bool isRunning = IsHeld(GameInput.Sprint) || _sprintToggled;
+        bool isCrouching = (IsHeld(GameInput.Crouch) || _crouchToggled) && _canMove;
 
         // The speed fields are never overwritten, so Inspector values (also changed in Play mode) always apply.
         float speed = !_canMove ? 0f
@@ -122,7 +128,7 @@ private void CheckInput(Vector3 input, Keyboard keyboard, bool blockHeld)
 
         // Coyote time: a jump still counts shortly after walking off a ledge. Clearing
         // lastGroundedTime on the jump is what stops a second jump in the air.
-        if (keyboard != null && keyboard.spaceKey.isPressed && _canMove && canJump())
+        if (GameInput.Jump.IsPressed() && _canMove && canJump())
         {
             _moveDirection.y = jumpPower;
             lastGroundedTime = float.NegativeInfinity;
@@ -150,25 +156,48 @@ private void CheckInput(Vector3 input, Keyboard keyboard, bool blockHeld)
     }
 
     /// <summary>
-    /// WASD plus the gamepad's left stick, as a camera-local direction (x = right, z = forward),
+    /// The Move action (WASD / left stick) as a camera-local direction (x = right, z = forward),
     /// clamped to length 1. The deadzone is applied by the caller.
     /// </summary>
-    private static Vector3 ReadMoveInput(Keyboard keyboard, Gamepad gamepad)
+    private static Vector3 ReadMoveInput()
     {
-        Vector2 move = Vector2.zero;
-
-        if (keyboard != null)
-        {
-            move.y += (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f);
-            move.x += (keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f);
-        }
-
-        if (gamepad != null)
-        {
-            move += gamepad.leftStick.ReadValue();
-        }
-
+        Vector2 move = GameInput.Move.ReadValue<Vector2>();
         return Vector3.ClampMagnitude(new Vector3(move.x, 0f, move.y), 1f);
+    }
+
+    /// <summary>
+    /// Held in the classic sense: true while the button is down, except for gamepad presses
+    /// when the gamepad toggles are on (those only flip the toggle).
+    /// </summary>
+    private bool IsHeld(UnityEngine.InputSystem.InputAction action)
+    {
+        return action.IsPressed() && !(gamepadToggleSprintCrouch && GameInput.IsFromGamepad(action));
+    }
+
+    private void UpdateGamepadToggles(bool isMoving)
+    {
+        // Toggles belong to the gamepad: switching to keyboard/mouse (or the setting being off) clears them.
+        if (!gamepadToggleSprintCrouch || GameInput.CurrentScheme != InputScheme.Gamepad)
+        {
+            _sprintToggled = false;
+            _crouchToggled = false;
+            return;
+        }
+
+        if (GameInput.Sprint.WasPressedThisFrame() && GameInput.IsFromGamepad(GameInput.Sprint))
+        {
+            _sprintToggled = !_sprintToggled;
+        }
+        if (GameInput.Crouch.WasPressedThisFrame() && GameInput.IsFromGamepad(GameInput.Crouch))
+        {
+            _crouchToggled = !_crouchToggled;
+        }
+
+        // Like Valheim: sprint ends when the stick goes back to the centre.
+        if (!isMoving)
+        {
+            _sprintToggled = false;
+        }
     }
 
     /// <summary>

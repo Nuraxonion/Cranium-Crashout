@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 // player combat system (sword), third-person view
 // attach this script to the player
@@ -50,16 +49,13 @@ public class PlayerCombat : MonoBehaviour
             comboStep = 0;
         }
 
-        // no mouse (e.g. gamepad only)
-        if (Mouse.current == null)
+        // the attack button throws the head while aiming. IsAimHeld is read straight from the
+        // input, so this holds no matter whether HeadLauncher updates before or after us.
+        if (headLauncher != null && (headLauncher.IsAiming || headLauncher.IsAimHeld))
             return;
 
-        // left mouse throws the head while aiming
-        if (headLauncher != null && headLauncher.IsAiming)
-            return;
-
-        // attack on left mouse button
-        if (Mouse.current.leftButton.wasPressedThisFrame)
+        // attack on the Attack action (left mouse / RT)
+        if (GameInput.Attack.WasPressedThisFrame())
         {
             if (Time.time >= nextAttackTime)
             {

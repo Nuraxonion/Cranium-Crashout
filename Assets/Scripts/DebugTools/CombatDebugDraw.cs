@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 // Debug lines for the player's attack and block. Visible in the Game view (no Gizmos needed).
-// Add to the player (same object as PlayerCombat and Health). Toggle at runtime with F3.
+// Add to the player (same object as PlayerCombat and Health). Toggle at runtime with the
+// ToggleDebug input action (F3 / right stick press by default).
 // Stripped from release builds; only runs in the Editor and in Development Builds.
 [DisallowMultipleComponent]
 public class CombatDebugDraw : MonoBehaviour
@@ -12,7 +12,6 @@ public class CombatDebugDraw : MonoBehaviour
     public bool showDebug = true;
     public bool showAttack = true;
     public bool showBlock = true;
-    public Key toggleKey = Key.F3;
 
     [Header("Look")]
     public float lineWidth = 0.03f;
@@ -98,7 +97,7 @@ public class CombatDebugDraw : MonoBehaviour
 
     void Update()
     {
-        if (Keyboard.current != null && toggleKey != Key.None && Keyboard.current[toggleKey].wasPressedThisFrame)
+        if (GameInput.ToggleDebug.WasPressedThisFrame())
         {
             showDebug = !showDebug;
             Debug.Log("Combat debug " + (showDebug ? "ON" : "OFF"));
