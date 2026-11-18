@@ -4,8 +4,6 @@ using UnityEngine;
 [RequireComponent(typeof(LineRenderer))]
 public class TrajectoryPredictor : MonoBehaviour
 {
-    [SerializeField, Tooltip("The marker will show where the projectile will hit")]
-    Transform hitMarker;
     [SerializeField, Range(10, 100), Tooltip("The maximum number of points the LineRenderer can have , how long the Indicator Arc can be")]
     int maxPoints = 70;
     [SerializeField, Range(0.01f, 0.5f), Tooltip("The time increment used to calculate the trajectory")]
@@ -70,7 +68,6 @@ public class TrajectoryPredictor : MonoBehaviour
     public void SetTrajectoryVisible(bool visible)
     {
         trajectoryLine.enabled = visible;
-        //hitMarker.gameObject.SetActive(visible);
     }   
 
   

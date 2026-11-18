@@ -20,6 +20,18 @@ public class PlayerCombat : MonoBehaviour
     float lastAttackTime;
     HeadLauncher headLauncher; // optional, so the throw click doesn't also swing the sword
 
+    /// <summary>Raised every time the hit check runs: sphere center, radius, and the targets that were hit. Used by CombatDebugDraw.</summary>
+    public event System.Action<Vector3, float, List<Health>> OnAttackResolved;
+
+    /// <summary>Seconds between the attack click and the hit check (matches the swing animation).</summary>
+    public const float HitDelay = 0.25f;
+
+    /// <summary>Time.time of the last attack click. PlayerMovement uses it to face the camera during the swing.</summary>
+    public float AttackStartTime { get; private set; } = float.NegativeInfinity;
+
+    /// <summary>Raised right before the hit check reads the attack point, so the body can finish turning.</summary>
+    public event System.Action HitCheckStarting;
+
     void Awake()
     {
         headLauncher = GetComponent<HeadLauncher>();
@@ -69,6 +81,7 @@ public class PlayerCombat : MonoBehaviour
             comboStep = 1;
         }
         lastAttackTime = Time.time;
+        AttackStartTime = Time.time;
 
         // the Animator needs triggers Attack1, Attack2, Attack3
         if (animator != null)
@@ -77,11 +90,14 @@ public class PlayerCombat : MonoBehaviour
         }
 
         // deal damage slightly later so it matches the hit moment in the animation
-        Invoke("DealDamage", 0.25f);
+        Invoke("DealDamage", HitDelay);
     }
 
     void DealDamage()
     {
+        // lets PlayerMovement snap to the camera direction before the attack point is read
+        HitCheckStarting?.Invoke();
+
         Collider[] hitEnemies = Physics.OverlapSphere(attackPoint.position, attackRange, enemyLayers);
 
         // collect each Health once, even if several of its colliders were hit
@@ -106,8 +122,10 @@ public class PlayerCombat : MonoBehaviour
         foreach (Health hp in targets)
         {
             hp.TakeDamage(info);
-            Debug.Log("попал по " + hp.name);
+            Debug.Log("Hit " + hp.name);
         }
+
+        OnAttackResolved?.Invoke(attackPoint.position, attackRange, new List<Health>(targets));
     }
 
     // draws the red attack sphere in the editor when the player is selected

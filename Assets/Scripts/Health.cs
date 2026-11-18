@@ -19,6 +19,12 @@ public class Health : MonoBehaviour
     public float MaxHealth => maxHealth;
     public float CurrentHealth => currentHealth;
     public bool IsDead { get; private set; }
+    public bool IsBlocking => isBlocking;
+    /// <summary>Full width of the front cone (degrees) in which hits are blocked.</summary>
+    public float BlockConeAngle => coneAngle;
+
+    /// <summary>Raised when a hit is blocked.</summary>
+    public event Action<DamageInfo> OnBlocked;
 
     /// <summary>Raised when HP is actually lost (not on a blocked hit).</summary>
     public event Action<DamageInfo> OnDamaged;
@@ -39,7 +45,10 @@ public class Health : MonoBehaviour
         if (isBlocking)
         {
             if (IsInFrontCone(info.sourcePosition, threshold))
-            Debug.unityLogger.Log("Damage Blocked");
+            {
+                Debug.unityLogger.Log("Damage Blocked");
+                OnBlocked?.Invoke(info);
+            }
             else CalculateDamageTaken(info);
         }
         else
