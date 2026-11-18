@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using System.Collections;
 
 // player combat system (sword), third-person view
 // attach this script to the player
@@ -19,9 +21,20 @@ public class PlayerCombat : MonoBehaviour
     int comboStep = 0;
     float lastAttackTime;
     HeadLauncher headLauncher; // optional, so the throw click doesn't also swing the sword
+    
 
+    [SerializeField] private Mesh meshA;
+    [SerializeField] private Mesh meshB;
+
+    [SerializeField] private MeshFilter meshFilter;
+    private Coroutine running;
+    private Vector3 originalLocalPos;
+    public Vector3 meshBOffset;
+    [SerializeField] private Transform head;
     void Awake()
     {
+        originalLocalPos = head.transform.localPosition + new Vector3(0,0.15f, -0.05f);
+       
         headLauncher = GetComponent<HeadLauncher>();
 
         if (attackPoint == null)
@@ -32,6 +45,7 @@ public class PlayerCombat : MonoBehaviour
 
     void Update()
     {
+        
         // reset combo
         if (Time.time - lastAttackTime > comboResetTime)
         {
@@ -57,8 +71,11 @@ public class PlayerCombat : MonoBehaviour
         }
     }
 
+  
+
     void Attack()
     {
+        SwitchTemporarily();
         // warning is logged once in Awake
         if (attackPoint == null)
             return;
@@ -118,5 +135,23 @@ public class PlayerCombat : MonoBehaviour
 
         Gizmos.color = Color.red;
         Gizmos.DrawWireSphere(attackPoint.position, attackRange);
+    }
+    public void SwitchTemporarily()
+    {
+        
+        if (running != null) StopCoroutine(running);
+        running = StartCoroutine(SwitchRoutine());
+    }
+
+    private IEnumerator SwitchRoutine()
+    {
+        meshFilter.sharedMesh = meshB;
+        head.transform.localPosition = originalLocalPos + meshBOffset;
+
+        yield return new WaitForSeconds(1);
+
+        meshFilter.sharedMesh = meshA;
+        head.transform.localPosition = originalLocalPos;
+        running = null;
     }
 }
