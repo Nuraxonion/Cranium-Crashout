@@ -27,13 +27,11 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float coyoteTime = 0.12f;
     [SerializeField] private float groundedStick = -2f;
     public float gravity = 10f;
-    public float lookXLimit = 45f;
     public float defaultHeight = 2f;
     public float crouchHeight = 1f;
     public float crouchSpeed = 3f;
     [SerializeField] private float rotationspeed = 500f;
     [SerializeField] Camera _camera;
-    [SerializeField] PlayerSettings playerSettings;
     [Tooltip("How fast a knockback fades out (m/s lost per second).")]
     [SerializeField] private float knockbackDecay = 10f;
     private Vector3 _knockback;
