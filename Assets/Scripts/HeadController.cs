@@ -131,21 +131,30 @@ public class HeadController : MonoBehaviour
             hitZone.enabled = false;
         }
 
-        // Clear anything left over from being dragged around kinematically.
-        body.linearVelocity = Vector3.zero;
+        // Replaces anything left over from being dragged around kinematically. The same
+        // value feeds the aim arc, so the prediction matches the real throw.
+        body.linearVelocity = ComputeLaunchVelocity(force);
         body.angularVelocity = Vector3.zero;
 
-        Vector3 impulse = force;
-        if (inheritBodyVelocity && bodyController != null)
-        {
-            impulse += bodyController.velocity;
-        }
-
-        body.AddForce(impulse, ForceMode.Impulse);
         body.AddTorque(UnityEngine.Random.insideUnitSphere * launchTorque, ForceMode.Impulse);
 
         IsAttached = false;
         OnDetached?.Invoke();
+    }
+
+    /// <summary>
+    /// The velocity the head leaves with when <see cref="Detach"/> is called with
+    /// <paramref name="force"/>: the impulse divided by the head's mass, plus the body's
+    /// current velocity if <c>inheritBodyVelocity</c> is on. Used by the aim arc as well.
+    /// </summary>
+    public Vector3 ComputeLaunchVelocity(Vector3 force)
+    {
+        Vector3 velocity = force / body.mass;
+        if (inheritBodyVelocity && bodyController != null)
+        {
+            velocity += bodyController.velocity;
+        }
+        return velocity;
     }
 
     /// <summary>

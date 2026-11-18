@@ -27,13 +27,11 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float coyoteTime = 0.12f;
     [SerializeField] private float groundedStick = -2f;
     public float gravity = 10f;
-    public float lookXLimit = 45f;
     public float defaultHeight = 2f;
     public float crouchHeight = 1f;
     public float crouchSpeed = 3f;
     [SerializeField] private float rotationspeed = 500f;
     [SerializeField] Camera _camera;
-    [SerializeField] PlayerSettings playerSettings;
     [Tooltip("How fast a knockback fades out (m/s lost per second).")]
     [SerializeField] private float knockbackDecay = 10f;
     private Vector3 _knockback;
@@ -104,40 +102,44 @@ private void CheckInput(Vector3 input, Keyboard keyboard, bool blockHeld)
         
         // Keyboard and mouse may be missing (gamepad only): treat their buttons as not pressed.
         bool isRunning = keyboard != null && keyboard.leftShiftKey.isPressed;
-        float speed = _canMove ? (isRunning ? runSpeed : walkSpeed) : 0f;
+        bool isCrouching = keyboard != null && keyboard.leftCtrlKey.isPressed && _canMove;
+
+        // The speed fields are never overwritten, so Inspector values (also changed in Play mode) always apply.
+        float speed = !_canMove ? 0f
+            : isCrouching ? crouchSpeed
+            : isRunning ? runSpeed
+            : walkSpeed;
 
         float y = _moveDirection.y;
         _moveDirection = input * speed;
         _moveDirection.y = y;
         
-        if (keyboard != null && keyboard.spaceKey.isPressed && _canMove && _characterController.isGrounded && canJump())
-            _moveDirection.y = jumpPower;
-            lastGroundedTime = float.NegativeInfinity; 
-
-            
-            if (_characterController.isGrounded)
-            {
-                lastGroundedTime = Time.time;
-
-                if (_moveDirection.y < 0f)
-                {
-                    _moveDirection.y = groundedStick;
-                }
-            }
-        else _moveDirection.y -= gravity * Time.deltaTime;
-
-        if (keyboard != null && keyboard.leftCtrlKey.isPressed && _canMove)
+        bool grounded = _characterController.isGrounded;
+        if (grounded)
         {
-            _characterController.height = crouchHeight;
-            walkSpeed = crouchSpeed;
-            runSpeed = crouchSpeed;
+            lastGroundedTime = Time.time;
+        }
+
+        // Coyote time: a jump still counts shortly after walking off a ledge. Clearing
+        // lastGroundedTime on the jump is what stops a second jump in the air.
+        if (keyboard != null && keyboard.spaceKey.isPressed && _canMove && canJump())
+        {
+            _moveDirection.y = jumpPower;
+            lastGroundedTime = float.NegativeInfinity;
+        }
+        else if (grounded)
+        {
+            if (_moveDirection.y < 0f)
+            {
+                _moveDirection.y = groundedStick;
+            }
         }
         else
         {
-            _characterController.height = defaultHeight;
-            walkSpeed = 6f;
-            runSpeed = 12f;
+            _moveDirection.y -= gravity * Time.deltaTime;
         }
+
+        _characterController.height = isCrouching ? crouchHeight : defaultHeight;
 
         if (!_health) return;
         if (blockHeld)
