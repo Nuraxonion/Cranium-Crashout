@@ -20,12 +20,23 @@ public abstract class EnemyBase : MonoBehaviour
     // Line segments of the sight cone's arc in the gizmo.
     const int GizmoArcSegments = 24;
     const string PlayerTag = "Player";
+    // How long a group-alert ray stays visible with the sight debug on (s). Alerts are one-off, so they need to linger.
+    const float AlertRayDebugDuration = 2f;
+    // Half size of the cross drawn at a sight ray's hit point (m).
+    const float DebugCrossSize = 0.15f;
 
     static readonly List<EnemyBase> allEnemies = new List<EnemyBase>();
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    // Shared buffer for the sight raycasts (main thread only).
+    static readonly RaycastHit[] sightHits = new RaycastHit[16];
     static bool warnedNoCoordinator;
 
     [SerializeField] private EnemyData data;
+
+    [Tooltip("Draws the sight rays in the Scene view (and the Game view with Gizmos on). " +
+             "To the player: green = clear, red = blocked, with a cross at the hit point. " +
+             "Group alerts: cyan = ally hears it, magenta = blocked.")]
+    [SerializeField] private bool debugSightRay;
 
     public EnemyState State { get; private set; } = EnemyState.Wander;
     public float StaggerMeter { get; private set; }
@@ -57,7 +68,12 @@ public abstract class EnemyBase : MonoBehaviour
     private float aggroAt;
     private float alertIndicatorUntil;
 
+    // What the enemy knows about the player: when and where it was last seen (or given by an
+    // ally's alert, or a hit). Combat chases the live position only while the player is in sight.
     private float lastSeenTime;
+    private Vector3 lastKnownPosition;
+    private bool searching; // in Combat, out of sight: going to / looking around lastKnownPosition
+
     private float stateEndTime; // end of Staggered / Stunned
 
     private Vector3 knockbackVelocity;
@@ -181,6 +197,7 @@ public abstract class EnemyBase : MonoBehaviour
             OnCombatInterrupted();
             ReleaseAttackSlot();
             SetTelegraph(false);
+            searching = false;
         }
 
         State = next;
@@ -207,11 +224,15 @@ public abstract class EnemyBase : MonoBehaviour
         MoveTo(spawnPoint, data.walkSpeed);
     }
 
+    /// <summary>
+    /// Doesn't touch lastSeenTime: only actually seeing the player (or an alert / hit, which
+    /// set it to when the player was really noticed) counts. After a stagger or stun the
+    /// timer just continues, so a long stun out of sight can send the enemy home.
+    /// </summary>
     private void EnterCombat()
     {
         aggroPending = false;
         SetState(EnemyState.Combat);
-        lastSeenTime = Time.time;
         OnCombatStarted();
     }
 
@@ -277,10 +298,7 @@ public abstract class EnemyBase : MonoBehaviour
             return;
         }
 
-        if (HasLineOfSight())
-        {
-            lastSeenTime = Time.time;
-        }
+        bool seesTarget = CanSeeTarget(); // also updates lastSeenTime / lastKnownPosition
 
         bool playerTooFarFromHome = Flat(Target.position - spawnPoint).magnitude > data.leashRadius;
         bool lostSight = Time.time - lastSeenTime > data.lostSightTimeout;
@@ -290,7 +308,55 @@ public abstract class EnemyBase : MonoBehaviour
             return;
         }
 
-        TickCombat();
+        if (seesTarget)
+        {
+            if (searching)
+            {
+                // Found again: restart the combat loop (new slot request, approach).
+                searching = false;
+                OnCombatStarted();
+            }
+            TickCombat();
+            return;
+        }
+
+        // Hidden only for a moment: keep fighting, so one blocked ray doesn't break a wind-up.
+        if (!searching && Time.time - lastSeenTime <= data.searchStartDelay)
+        {
+            TickCombat();
+            return;
+        }
+
+        if (!searching)
+        {
+            StartSearch();
+        }
+        TickSearch();
+    }
+
+    /// <summary>Out of sight: stop the attack and run to where the player was last seen.</summary>
+    private void StartSearch()
+    {
+        searching = true;
+        OnCombatInterrupted();
+        ReleaseAttackSlot();
+        SetTelegraph(false);
+        MoveTo(lastKnownPosition, data.searchSpeed);
+    }
+
+    /// <summary>Walks to the last known position, then looks around until lostSightTimeout runs out.</summary>
+    private void TickSearch()
+    {
+        // agent.updateRotation is off in Combat, so the body is turned by hand.
+        bool arrived = !AgentReady || (!Agent.pathPending && Agent.remainingDistance <= Agent.stoppingDistance);
+        if (arrived)
+        {
+            transform.Rotate(0f, data.searchTurnSpeed * Time.deltaTime, 0f);
+        }
+        else
+        {
+            TurnTowards(Agent.steeringTarget - transform.position, data.turnSpeed);
+        }
     }
 
     // ------------------------------------------------------------------ detection and aggro
@@ -309,26 +375,86 @@ public abstract class EnemyBase : MonoBehaviour
         bool inProximity = distance <= data.proximityRadius;
         bool inCone = distance <= data.sightRange && Vector3.Angle(transform.forward, toTarget) <= data.sightAngle * 0.5f;
 
-        return (inProximity || inCone) && HasLineOfSight();
+        return (inProximity || inCone) && CanSeeTarget();
     }
 
-    /// <summary>True if nothing on the sightBlockers layers is between the eyes and the player.</summary>
-    private bool HasLineOfSight()
+    /// <summary>
+    /// True if nothing on the sightBlockers layers is between the eyes and the player's upper body.
+    /// A clear view also remembers the sighting (lastSeenTime, lastKnownPosition).
+    /// </summary>
+    private bool CanSeeTarget()
     {
         if (Target == null)
         {
             return false;
         }
 
-        Vector3 eye = transform.position + Vector3.up * data.eyeHeight;
-        Vector3 aim = targetCollider != null ? targetCollider.bounds.center : Target.position;
-        Vector3 toAim = aim - eye;
+        Vector3 eye = EyePosition;
+        Vector3 aim = SightAimPoint();
+        bool clear = IsViewClear(eye, aim, out RaycastHit blocker);
 
-        if (!Physics.Raycast(eye, toAim.normalized, out RaycastHit hit, toAim.magnitude, data.sightBlockers, QueryTriggerInteraction.Ignore))
+        if (debugSightRay)
+        {
+            DrawSightRay(eye, aim, clear, blocker, Color.green, Color.red, 0f);
+        }
+
+        if (clear)
+        {
+            NoteTargetAt(Target.position);
+        }
+        return clear;
+    }
+
+    /// <summary>Upper body: a bit below the top of the player's collider, never below its centre.</summary>
+    private Vector3 SightAimPoint()
+    {
+        if (targetCollider == null)
+        {
+            return Target.position;
+        }
+        Bounds bounds = targetCollider.bounds;
+        Vector3 aim = bounds.center;
+        aim.y = Mathf.Max(bounds.center.y, bounds.max.y - data.sightAimBelowTop);
+        return aim;
+    }
+
+    /// <summary>
+    /// True if nothing on sightBlockers lies between the two points. The player's own colliders
+    /// (body, head) never count as blockers. blocker is the closest blocking hit otherwise.
+    /// </summary>
+    private bool IsViewClear(Vector3 from, Vector3 to, out RaycastHit blocker)
+    {
+        blocker = default;
+        Vector3 delta = to - from;
+        float distance = delta.magnitude;
+        if (distance < Mathf.Epsilon)
         {
             return true;
         }
-        return hit.collider.GetComponentInParent<Health>() == TargetHealth;
+
+        int count = Physics.RaycastNonAlloc(from, delta / distance, sightHits, distance, data.sightBlockers, QueryTriggerInteraction.Ignore);
+        bool clear = true;
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = sightHits[i];
+            if (TargetHealth != null && hit.collider.GetComponentInParent<Health>() == TargetHealth)
+            {
+                continue;
+            }
+            if (clear || hit.distance < blocker.distance)
+            {
+                blocker = hit;
+                clear = false;
+            }
+        }
+        return clear;
+    }
+
+    /// <summary>Remembers that the player was noticed at this position just now.</summary>
+    private void NoteTargetAt(Vector3 position)
+    {
+        lastSeenTime = Time.time;
+        lastKnownPosition = position;
     }
 
     private void BeginAggro(bool alertAllies)
@@ -347,29 +473,52 @@ public abstract class EnemyBase : MonoBehaviour
 
     private void TickAggro()
     {
-        FaceTarget(data.turnSpeed);
+        // Turns toward where the player is known to be, not its live position (an alerted ally
+        // may not see it). Seeing it during the pause updates that position.
+        CanSeeTarget();
+        TurnTowards(lastKnownPosition - transform.position, data.turnSpeed);
         if (Time.time >= aggroAt)
         {
             EnterCombat();
         }
     }
 
-    /// <summary>Only the enemy that noticed the player alerts others; alerted allies don't pass it on.</summary>
+    /// <summary>
+    /// Only the enemy that noticed the player alerts others; alerted allies don't pass it on.
+    /// An ally hears it only within groupAlertRadius and with a clear view between the two
+    /// enemies' eyes (same sightBlockers as for the player), so walls stop alerts.
+    /// </summary>
     private void AlertAllies()
     {
+        Vector3 eye = EyePosition;
         foreach (EnemyBase other in allEnemies)
         {
-            if (other != this && Flat(other.transform.position - transform.position).magnitude <= data.groupAlertRadius)
+            if (other == this || Flat(other.transform.position - transform.position).magnitude > data.groupAlertRadius)
             {
-                other.ReceiveAlert();
+                continue;
+            }
+
+            Vector3 otherEye = other.EyePosition;
+            bool clear = IsViewClear(eye, otherEye, out RaycastHit blocker);
+            if (debugSightRay || other.debugSightRay)
+            {
+                DrawSightRay(eye, otherEye, clear, blocker, Color.cyan, Color.magenta, AlertRayDebugDuration);
+            }
+
+            if (clear)
+            {
+                other.ReceiveAlert(lastKnownPosition, lastSeenTime);
             }
         }
     }
 
-    private void ReceiveAlert()
+    /// <summary>Takes over what the alerting enemy knows. Doesn't count as seeing the player itself.</summary>
+    private void ReceiveAlert(Vector3 knownPosition, float seenTime)
     {
         if (State == EnemyState.Wander && !aggroPending && TargetHealth != null && !TargetHealth.IsDead)
         {
+            lastKnownPosition = knownPosition;
+            lastSeenTime = seenTime;
             BeginAggro(alertAllies: false);
         }
     }
@@ -391,6 +540,13 @@ public abstract class EnemyBase : MonoBehaviour
         AddKnockback(AwayFrom(info.sourcePosition) * data.knockbackStrength);
 
         bool unaware = (State == EnemyState.Wander || State == EnemyState.Return) && !aggroPending;
+
+        // Being hit while unaware counts as noticing the player where the hit came from.
+        // Set before AlertAllies below, which passes this on.
+        if (unaware)
+        {
+            NoteTargetAt(info.sourcePosition);
+        }
 
         // The meter keeps filling while Staggered or Stunned, but only staggers again afterwards.
         StaggerMeter += info.amount;
@@ -495,6 +651,14 @@ public abstract class EnemyBase : MonoBehaviour
             return;
         }
 
+        // A stun (e.g. the thrown head) on an unaware enemy counts as noticing the player, like a
+        // hit; otherwise it would wake up with no sighting and go straight home.
+        bool unaware = (State == EnemyState.Wander || State == EnemyState.Return) && !aggroPending;
+        if (unaware && Target != null)
+        {
+            NoteTargetAt(Target.position);
+        }
+
         aggroPending = false;
         SetState(EnemyState.Stunned);
         stateEndTime = Time.time + duration;
@@ -549,12 +713,18 @@ public abstract class EnemyBase : MonoBehaviour
         {
             return;
         }
-        Vector3 toTarget = Flat(Target.position - transform.position);
-        if (toTarget == Vector3.zero)
+        TurnTowards(Target.position - transform.position, degreesPerSecond);
+    }
+
+    /// <summary>Turns toward a direction on the ground plane at the given speed (degrees per second).</summary>
+    protected void TurnTowards(Vector3 direction, float degreesPerSecond)
+    {
+        direction = Flat(direction);
+        if (direction == Vector3.zero)
         {
             return;
         }
-        Quaternion look = Quaternion.LookRotation(toTarget, Vector3.up);
+        Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
         transform.rotation = Quaternion.RotateTowards(transform.rotation, look, degreesPerSecond * Time.deltaTime);
     }
 
@@ -697,6 +867,37 @@ public abstract class EnemyBase : MonoBehaviour
         return v;
     }
 
+    /// <summary>
+    /// Eyes: eyeHeight above the feet. The pivot sits NavMeshAgent.baseOffset above the feet
+    /// (1 m on the Swordsman, whose pivot is at mid-body).
+    /// </summary>
+    private Vector3 EyePosition
+    {
+        get
+        {
+            NavMeshAgent agent = Agent != null ? Agent : GetComponent<NavMeshAgent>(); // Agent is null in edit mode
+            float baseOffset = agent != null ? agent.baseOffset : 0f;
+            return transform.position + Vector3.up * (data.eyeHeight - baseOffset);
+        }
+    }
+
+    /// <summary>Debug line from the eyes; on a block it stops at the hit and marks it with a cross.</summary>
+    private static void DrawSightRay(Vector3 from, Vector3 to, bool clear, RaycastHit blocker, Color clearColor, Color blockedColor, float duration)
+    {
+        if (clear)
+        {
+            Debug.DrawLine(from, to, clearColor, duration);
+            return;
+        }
+
+        Vector3 p = blocker.point;
+        Debug.DrawLine(from, p, blockedColor, duration);
+        Debug.DrawLine(p, to, blockedColor * new Color(1f, 1f, 1f, 0.25f), duration); // faint rest of the ray
+        Debug.DrawLine(p - Vector3.right * DebugCrossSize, p + Vector3.right * DebugCrossSize, blockedColor, duration);
+        Debug.DrawLine(p - Vector3.up * DebugCrossSize, p + Vector3.up * DebugCrossSize, blockedColor, duration);
+        Debug.DrawLine(p - Vector3.forward * DebugCrossSize, p + Vector3.forward * DebugCrossSize, blockedColor, duration);
+    }
+
     // ------------------------------------------------------------------ gizmos
 
     protected virtual void OnDrawGizmosSelected()
@@ -707,7 +908,19 @@ public abstract class EnemyBase : MonoBehaviour
         }
 
         Vector3 home = Application.isPlaying ? spawnPoint : transform.position;
-        Vector3 eye = transform.position + Vector3.up * data.eyeHeight;
+        Vector3 eye = EyePosition;
+
+        // Eye height marker
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(eye, 0.08f);
+
+        // Where the enemy is searching while the player is out of sight
+        if (Application.isPlaying && searching)
+        {
+            Gizmos.color = Color.magenta;
+            Gizmos.DrawLine(transform.position, lastKnownPosition);
+            Gizmos.DrawWireSphere(lastKnownPosition, 0.4f);
+        }
 
         // Sight cone
         Gizmos.color = Color.yellow;
