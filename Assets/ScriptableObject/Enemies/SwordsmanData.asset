@@ -30,8 +30,8 @@ MonoBehaviour:
   reactionDelay: 0.3
   alertIndicatorDuration: 1
   groupAlertRadius: 5
-  leashRadius: 10
-  lostSightTimeout: 5
+  leashRadius: 25
+  lostSightTimeout: 10
   attackRange: 2
   attackDamage: 15
   attackHitRadius: 1

@@ -34,7 +34,7 @@ public static class GameInput
     static InputActionMap map;
 
     static InputAction move, look, jump, sprint, crouch, attack, block, aimHead,
-        throwForceUp, throwForceDown, respawnHead, toggleControls, toggleDebug, unlockCursor;
+        respawnHead, toggleControls, toggleDebug, unlockCursor;
 
     public static InputAction Move => Get(ref move);
     public static InputAction Look => Get(ref look);
@@ -45,8 +45,6 @@ public static class GameInput
     public static InputAction Attack => Get(ref attack);
     public static InputAction Block => Get(ref block);
     public static InputAction AimHead => Get(ref aimHead);
-    public static InputAction ThrowForceUp => Get(ref throwForceUp);
-    public static InputAction ThrowForceDown => Get(ref throwForceDown);
     public static InputAction RespawnHead => Get(ref respawnHead);
     public static InputAction ToggleControls => Get(ref toggleControls);
     public static InputAction ToggleDebug => Get(ref toggleDebug);
@@ -105,8 +103,6 @@ public static class GameInput
         attack = Find("Attack");
         block = Find("Block");
         aimHead = Find("AimHead");
-        throwForceUp = Find("ThrowForceUp");
-        throwForceDown = Find("ThrowForceDown");
         respawnHead = Find("RespawnHead");
         toggleControls = Find("ToggleControls");
         toggleDebug = Find("ToggleDebug");
@@ -190,7 +186,7 @@ public static class GameInput
         initialized = false;
         map = null;
         move = look = jump = sprint = crouch = attack = block = aimHead = null;
-        throwForceUp = throwForceDown = respawnHead = toggleControls = toggleDebug = unlockCursor = null;
+        respawnHead = toggleControls = toggleDebug = unlockCursor = null;
         CurrentScheme = InputScheme.KeyboardMouse;
         SchemeChanged = null;
         BindingsChanged = null;
