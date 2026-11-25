@@ -1,30 +1,87 @@
 using UnityEngine;
 
 /// <summary>
+/// How the camera frames its target. Every value blends over the camera's target-switch glide.
+/// </summary>
+public struct CameraFraming
+{
+    /// <summary>Marks <see cref="maxLookUp"/> as "use the camera's Default Max Look Up".</summary>
+    public const float UseDefaultLookUp = -1f;
+
+    /// <summary>Distance behind the pivot (m).</summary>
+    public float distance;
+
+    /// <summary>Height of the pivot above the target's position (m).</summary>
+    public float height;
+
+    /// <summary>Over-the-shoulder shift relative to the camera: x = right, y = up (m).</summary>
+    public Vector2 shoulderOffset;
+
+    /// <summary>Extra downward tilt of the view only (degrees, + = down). Never affects aiming.</summary>
+    public float pitchOffset;
+
+    /// <summary>How far up the look may go (degrees above horizontal). Negative = camera default.</summary>
+    public float maxLookUp;
+
+    public CameraFraming(float distance, float height, Vector2 shoulderOffset = default,
+                         float pitchOffset = 0f, float maxLookUp = UseDefaultLookUp)
+    {
+        this.distance = distance;
+        this.height = height;
+        this.shoulderOffset = shoulderOffset;
+        this.pitchOffset = pitchOffset;
+        this.maxLookUp = maxLookUp;
+    }
+
+    public static CameraFraming Lerp(CameraFraming a, CameraFraming b, float t)
+    {
+        return new CameraFraming(
+            Mathf.Lerp(a.distance, b.distance, t),
+            Mathf.Lerp(a.height, b.height, t),
+            Vector2.Lerp(a.shoulderOffset, b.shoulderOffset, t),
+            Mathf.Lerp(a.pitchOffset, b.pitchOffset, t),
+            Mathf.Lerp(a.maxLookUp, b.maxLookUp, t));
+    }
+}
+
+/// <summary>
 /// Orbit camera driven by the Look input action (mouse or right stick). The target can be
 /// swapped at runtime, e.g. from the player's body to a detached head.
 /// Mouse: degrees per pixel moved this frame. Stick: degrees per second at full tilt.
+///
+/// Looking up orbits the camera below the pivot. Instead of letting it sink into the floor,
+/// it dollies in with the look-up angle and keeps Floor Clearance above whatever level
+/// geometry is actually under it (no fixed ground height). None of this touches
+/// <see cref="AimRotation"/>, so aiming is unaffected.
 /// </summary>
 public class ThirdPersonCamera : MonoBehaviour
 {
+    // Keeps the tilted view short of straight up/down, so it can never flip over.
+    const float MaxViewPitch = 89f;
+    // Highest look-up limit any framing may ask for (degrees), for the same reason.
+    const float MaxLookUpLimit = 89f;
+    // Rounds of "sample the floor under the camera, move the camera" per frame.
+    const int FloorPasses = 2;
+
     [Header("Target")]
     [Tooltip("What the camera orbits. Safe to reassign while playing.")]
     public Transform target;
 
-    [Tooltip("How far above the target's pivot the camera aims.")]
+    [Tooltip("Pivot height above the target at startup (m). Later framings set their own.")]
     [SerializeField] private float targetHeight = 1.4f;
 
     [Header("Orbit")]
-    [Tooltip("Distance held behind the target.")]
+    [Tooltip("Distance behind the pivot at startup (m). Later framings set their own.")]
     [SerializeField] private float distance = 4.5f;
 
     [Tooltip("Mouse: degrees of rotation per pixel of mouse movement.")]
     [SerializeField] private float sensitivity = 0.12f;
 
-    [Tooltip("Lowest the camera can look from (negative looks down from above).")]
-    [SerializeField] private float minPitch = -30f;
+    [Tooltip("How far up the camera can look (degrees above horizontal) when the framing doesn't " +
+             "set its own limit (body and head camera). Aiming sets a higher one on Head Launcher.")]
+    [SerializeField, Range(0f, 89f)] private float defaultMaxLookUp = 50f;
 
-    [Tooltip("Highest the camera can look from.")]
+    [Tooltip("How far down the camera can look (degrees below horizontal).")]
     [SerializeField] private float maxPitch = 70f;
 
     [Tooltip("Mouse: invert up/down.")]
@@ -44,14 +101,34 @@ public class ThirdPersonCamera : MonoBehaviour
     [Tooltip("Seconds of catch-up lag. 0 follows rigidly.")]
     [SerializeField] private float followSmoothTime = 0.05f;
 
-    [Tooltip("Seconds taken to glide from the old target and distance to a new one.")]
+    [Tooltip("Seconds taken to glide from the old target and framing to a new one.")]
     [SerializeField] private float targetSwitchTime = 0.45f;
 
-    [Tooltip("The camera never drops below this world height, so it can't sink through the floor.")]
-    [SerializeField] private float minWorldHeight = 0.5f;
+    [Header("Looking up")]
+    [Tooltip("Lowest the camera may sit above the level geometry directly under it (m). " +
+             "When looking up would put it lower, it slides along its orbit line toward the pivot " +
+             "(up and closer) instead of being pressed into the floor. Uses Obstacle Layers.")]
+    [SerializeField, Min(0f)] private float floorClearance = 0.6f;
+
+    [Tooltip("Look-up angle (degrees) where the camera starts to move closer.")]
+    [SerializeField, Range(0f, 89f)] private float lookUpDollyStart = 15f;
+
+    [Tooltip("Look-up angle (degrees) where the camera has moved fully in to Look Up Distance Scale.")]
+    [SerializeField, Range(1f, 89f)] private float lookUpDollyEnd = 80f;
+
+    [Tooltip("Distance multiplier at Look Up Dolly End. Keeps the view readable looking up, even with no floor below.")]
+    [SerializeField, Range(0.1f, 1f)] private float lookUpDistanceScale = 0.6f;
+
+    [Tooltip("The floor and look-up adjustments never bring the camera closer to the pivot than this (m), " +
+             "so it doesn't end up in the player. Wall collision may still go closer.")]
+    [SerializeField, Min(0f)] private float minFloorAdjustDistance = 1.2f;
+
+    [Tooltip("Smoothing of the floor/look-up distance change (s), both in and out. Wall collision stays instant.")]
+    [SerializeField, Min(0f)] private float floorAdjustSmoothTime = 0.15f;
 
     [Header("Collision")]
-    [Tooltip("Thickness of the sweep that looks for geometry. Keep it just above the camera's near clip plane.")]
+    [Tooltip("Thickness of the sweep that looks for geometry. Raised automatically to cover the camera's " +
+             "near clip plane, so a large Near Clip makes the camera pull in earlier (use 0.1).")]
     [SerializeField] private float collisionRadius = 0.15f;
 
     [Tooltip("Closest the camera may be pulled in. Must be small enough to fit the gaps it has to squeeze into.")]
@@ -60,7 +137,7 @@ public class ThirdPersonCamera : MonoBehaviour
     [Tooltip("How fast the camera returns to full distance once the obstruction clears, in units per second.")]
     [SerializeField] private float collisionReturnSpeed = 6f;
 
-    [Tooltip("What counts as an obstruction. Triggers are always ignored.")]
+    [Tooltip("What counts as an obstruction (also the floor under the camera). Triggers are always ignored.")]
     [SerializeField] private LayerMask obstacleLayers = ~0;
 
     [Tooltip("Collider hierarchy to ignore: the player. Its own body must not push the camera in.")]
@@ -75,13 +152,26 @@ public class ThirdPersonCamera : MonoBehaviour
     private Vector3 followVelocity;
 
     private Transform previousTarget;
-    private float previousDistance;
-    private float previousTargetHeight;
     private float switchBlend = 1f; // 1 means "no switch in progress".
     private Vector3 lastPivot;
 
-    private float currentDistance;
+    // The framing being glided to, and where the glide started (maxLookUp resolved).
+    private CameraFraming framing;
+    private CameraFraming previousFraming;
+
+    private float currentShoulderLength; // after wall clamping, eased like currentDistance
+    private float currentDistance;       // after wall collision
+    private float orbitDistance;         // after look-up dolly and floor clearance, smoothed
+    private float orbitDistanceVelocity;
+
+    private Camera cam;
     private readonly RaycastHit[] hits = new RaycastHit[8];
+
+    /// <summary>
+    /// The mouse/stick look rotation without any camera-only adjustment (view tilt, dolly,
+    /// floor clearance). Aiming uses this, so the camera never changes where a throw goes.
+    /// </summary>
+    public Quaternion AimRotation => Quaternion.Euler(pitch, yaw, 0f);
 
     /// <summary>The hierarchy excluded from collision. Settable so the scene builder can wire it up.</summary>
     public Transform IgnoreRoot
@@ -104,20 +194,27 @@ public class ThirdPersonCamera : MonoBehaviour
         set => minCollisionDistance = value;
     }
 
+    private void Awake()
+    {
+        cam = GetComponent<Camera>();
+    }
+
     private void Start()
     {
+        framing = new CameraFraming(distance, targetHeight);
+
         // Start aimed along whatever rotation the camera was placed with.
         Vector3 euler = transform.eulerAngles;
         yaw = euler.y;
-        pitch = Mathf.Clamp(NormalizePitch(euler.x), minPitch, maxPitch);
+        pitch = Mathf.Clamp(NormalizePitch(euler.x), -ResolveLookUp(framing.maxLookUp), maxPitch);
 
         // No switch in progress yet: both ends of the blend are the starting framing.
         previousTarget = target;
-        previousDistance = distance;
-        previousTargetHeight = targetHeight;
+        previousFraming = Resolved(framing);
         switchBlend = 1f;
         lastPivot = target != null ? target.position + Vector3.up * targetHeight : transform.position;
         currentDistance = distance;
+        orbitDistance = distance;
 
         if (lockCursorOnStart)
         {
@@ -134,44 +231,155 @@ public class ThirdPersonCamera : MonoBehaviour
             return;
         }
 
-        // Mouse look needs a locked cursor; stick look works either way (checked inside).
-        ApplyLookInput();
-
         // Both pivots are read live, so a blend that starts mid-throw tracks the moving
         // head instead of gliding toward a stale point.
         float t = AdvanceSwitchBlend();
-        Vector3 pivot = Vector3.Lerp(PivotOf(previousTarget, previousTargetHeight), PivotOf(target, targetHeight), t);
-        float blendedDistance = Mathf.Lerp(previousDistance, distance, t);
+        CameraFraming blended = CameraFraming.Lerp(previousFraming, Resolved(framing), t);
+        Vector3 pivot = Vector3.Lerp(PivotOf(previousTarget, previousFraming.height), PivotOf(target, framing.height), t);
         lastPivot = pivot;
 
+        // Mouse look needs a locked cursor; stick look works either way (checked inside).
+        // The look-up limit blends too: leaving the aim while looking steeply up eases the
+        // view back down to the body limit instead of snapping.
+        ApplyLookInput();
+        pitch = Mathf.Clamp(pitch, -blended.maxLookUp, maxPitch);
+
         Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
+        Vector3 back = -(rotation * Vector3.forward); // Pivot toward the camera.
+
+        // Shift sideways/up first (stopping short of walls), then orbit back from there, so the
+        // camera looks past the player parallel to the aim line.
+        Vector3 shoulderPivot = ApplyShoulderOffset(pivot, rotation, blended.shoulderOffset);
+
+        // Looking up: closer in, and never below Floor Clearance over the real floor. Smoothed.
+        float wantedOrbit = FloorLimitedDistance(shoulderPivot, back, blended.distance * LookUpDollyScale());
+        orbitDistance = floorAdjustSmoothTime > 0f
+            ? Mathf.SmoothDamp(orbitDistance, wantedOrbit, ref orbitDistanceVelocity, floorAdjustSmoothTime)
+            : wantedOrbit;
 
         // Pull in if there is geometry between the target and where the camera wants to be.
-        UpdateCollisionDistance(pivot, rotation, blendedDistance);
-        Vector3 desiredPosition = pivot - rotation * Vector3.forward * currentDistance;
-
-        // Backstop for anything the sweep's layer mask excludes, and for a low pivot
-        // (a head on the ground) being orbited from below.
-        desiredPosition.y = Mathf.Max(desiredPosition.y, minWorldHeight);
+        UpdateCollisionDistance(shoulderPivot, back, orbitDistance);
+        Vector3 desiredPosition = shoulderPivot + back * currentDistance;
 
         Vector3 smoothed = followSmoothTime > 0f
             ? Vector3.SmoothDamp(transform.position, desiredPosition, ref followVelocity, followSmoothTime)
             : desiredPosition;
 
-        transform.position = PullOutOfGeometry(pivot, smoothed);
+        transform.position = PullOutOfGeometry(shoulderPivot, smoothed);
 
-        // Rotation is set directly so aiming never lags behind the mouse.
-        transform.rotation = rotation;
+        // Rotation is set directly so aiming never lags behind the mouse. The pitch offset only
+        // tilts the view: position, collision and AimRotation all use the untilted rotation.
+        float viewPitch = Mathf.Clamp(pitch + blended.pitchOffset, -MaxViewPitch, MaxViewPitch);
+        transform.rotation = Quaternion.Euler(viewPitch, yaw, 0f);
+    }
+
+    /// <summary>
+    /// Moves the pivot by the shoulder offset (camera right / up). A wall on that side shortens
+    /// the shift instantly; it grows back at collisionReturnSpeed once the wall is gone.
+    /// </summary>
+    private Vector3 ApplyShoulderOffset(Vector3 pivot, Quaternion rotation, Vector2 offset)
+    {
+        Vector3 shift = rotation * new Vector3(offset.x, offset.y, 0f);
+        float length = shift.magnitude;
+        if (length < 0.0001f)
+        {
+            currentShoulderLength = 0f;
+            return pivot;
+        }
+
+        Vector3 direction = shift / length;
+        float wanted = Mathf.Max(0f, RawSweepDistance(pivot, direction, length));
+        currentShoulderLength = wanted < currentShoulderLength
+            ? wanted
+            : Mathf.MoveTowards(currentShoulderLength, wanted, collisionReturnSpeed * Time.deltaTime);
+
+        return pivot + direction * currentShoulderLength;
+    }
+
+    /// <summary>Distance multiplier from the look-up angle alone, so it never jumps when limits change.</summary>
+    private float LookUpDollyScale()
+    {
+        float lookUp = -pitch;
+        if (lookUp <= lookUpDollyStart || lookUpDollyEnd <= lookUpDollyStart)
+        {
+            return 1f;
+        }
+        float t = Mathf.Clamp01((lookUp - lookUpDollyStart) / (lookUpDollyEnd - lookUpDollyStart));
+        return Mathf.Lerp(1f, lookUpDistanceScale, t);
+    }
+
+    /// <summary>
+    /// Shortens the orbit so the camera stays Floor Clearance above the geometry directly
+    /// under it. Moving along the orbit line toward the pivot raises a camera that sits below
+    /// the pivot, so this only acts when the camera is below the pivot (looking up).
+    /// The floor is found by a ray straight down at the camera's spot, from pivot height.
+    /// </summary>
+    private float FloorLimitedDistance(Vector3 pivot, Vector3 back, float wanted)
+    {
+        float lower = Mathf.Min(minFloorAdjustDistance, wanted);
+        if (back.y > -0.001f || floorClearance <= 0f)
+        {
+            return wanted; // camera level with or above the pivot: nothing to slide out of
+        }
+
+        float d = wanted;
+        for (int pass = 0; pass < FloorPasses; pass++)
+        {
+            Vector3 camPos = pivot + back * d;
+            Vector3 origin = new Vector3(camPos.x, pivot.y, camPos.z);
+            float searchDepth = pivot.y - camPos.y + floorClearance;
+            if (!TryFindFloor(origin, searchDepth, out float floorY))
+            {
+                break; // nothing close below (open space, pit): keep the distance
+            }
+
+            float minY = floorY + floorClearance;
+            if (camPos.y >= minY)
+            {
+                break;
+            }
+
+            // camPos.y = pivot.y + back.y * d, so the highest allowed d is:
+            float allowed = (pivot.y - minY) / -back.y;
+            d = Mathf.Max(Mathf.Min(d, allowed), lower);
+        }
+        return d;
+    }
+
+    /// <summary>Highest level surface below <paramref name="origin"/> within <paramref name="depth"/>, ignoring the player and the target.</summary>
+    private bool TryFindFloor(Vector3 origin, float depth, out float floorY)
+    {
+        floorY = 0f;
+        if (depth <= 0f)
+        {
+            return false;
+        }
+
+        int count = Physics.RaycastNonAlloc(origin, Vector3.down, hits, depth, obstacleLayers, QueryTriggerInteraction.Ignore);
+        float nearest = float.PositiveInfinity;
+        for (int i = 0; i < count; i++)
+        {
+            if (!ShouldIgnore(hits[i].collider) && hits[i].distance < nearest)
+            {
+                nearest = hits[i].distance;
+            }
+        }
+
+        if (float.IsPositiveInfinity(nearest))
+        {
+            return false;
+        }
+        floorY = origin.y - nearest;
+        return true;
     }
 
     /// <summary>
     /// Shortens the orbit distance if anything solid is in the way.
     /// Pulls in immediately, returns at a bounded speed.
     /// </summary>
-    private void UpdateCollisionDistance(Vector3 pivot, Quaternion rotation, float blendedDistance)
+    private void UpdateCollisionDistance(Vector3 pivot, Vector3 back, float wantedDistance)
     {
-        Vector3 back = -(rotation * Vector3.forward); // Pivot toward the camera.
-        float wanted = SweepDistance(pivot, back, blendedDistance);
+        float wanted = SweepDistance(pivot, back, wantedDistance);
 
         // Snapping in is deliberate: easing in would show a frame or two through the wall.
         // Easing back out is what stops the camera popping as cover clears.
@@ -206,11 +414,18 @@ public class ThirdPersonCamera : MonoBehaviour
     /// </summary>
     private float SweepDistance(Vector3 origin, Vector3 direction, float maxDistance)
     {
+        return Mathf.Max(RawSweepDistance(origin, direction, maxDistance), minCollisionDistance);
+    }
+
+    /// <summary>Like <see cref="SweepDistance"/>, without the minCollisionDistance floor (can be negative).</summary>
+    private float RawSweepDistance(Vector3 origin, Vector3 direction, float maxDistance)
+    {
         float allowed = maxDistance;
+        float radius = EffectiveCollisionRadius;
 
         // Thick sweep: keeps clearance when approaching a surface at a shallow angle.
         // Triggers are ignored, or the head's own pickup bubble would read as a wall.
-        int sphereHits = Physics.SphereCastNonAlloc(origin, collisionRadius, direction, hits, maxDistance,
+        int sphereHits = Physics.SphereCastNonAlloc(origin, radius, direction, hits, maxDistance,
                                                     obstacleLayers, QueryTriggerInteraction.Ignore);
 
         for (int i = 0; i < sphereHits; i++)
@@ -232,11 +447,31 @@ public class ThirdPersonCamera : MonoBehaviour
         {
             if (!ShouldIgnore(hits[i].collider))
             {
-                allowed = Mathf.Min(allowed, hits[i].distance - collisionRadius);
+                allowed = Mathf.Min(allowed, hits[i].distance - radius);
             }
         }
 
-        return Mathf.Max(allowed, minCollisionDistance);
+        return allowed;
+    }
+
+    /// <summary>
+    /// Collision Radius, raised to the near clip plane's half diagonal so the corners of the
+    /// view can't poke through a wall or the floor the camera is pressed against.
+    /// </summary>
+    private float EffectiveCollisionRadius
+    {
+        get
+        {
+            if (cam == null)
+            {
+                return collisionRadius;
+            }
+            float tanHalf = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float halfHeight = cam.nearClipPlane * tanHalf;
+            float halfWidth = halfHeight * cam.aspect;
+            float nearRadius = Mathf.Sqrt(cam.nearClipPlane * cam.nearClipPlane + halfHeight * halfHeight + halfWidth * halfWidth);
+            return Mathf.Max(collisionRadius, nearRadius);
+        }
     }
 
     /// <summary>
@@ -261,28 +496,61 @@ public class ThirdPersonCamera : MonoBehaviour
     }
 
     /// <summary>
-    /// Glides to a new target, distance and pivot height instead of cutting to them.
-    /// Safe to call at any time, including mid-blend.
+    /// Glides to a new target and framing instead of cutting to them. Every framing value
+    /// (distance, height, shoulder offset, view tilt, look-up limit) blends over the same
+    /// glide. Safe to call at any time, including mid-blend.
     /// </summary>
-    public void SetTarget(Transform newTarget, float newDistance, float newTargetHeight)
+    public void SetTarget(Transform newTarget, CameraFraming newFraming)
     {
         // Hand off from wherever the blend currently is, so an interrupted switch
         // continues from the live framing rather than jumping back to the old one.
+        float blend = Mathf.SmoothStep(0f, 1f, switchBlend);
+        CameraFraming handoff = CameraFraming.Lerp(previousFraming, Resolved(framing), blend);
+        handoff.height = framing.height; // paired with previousTarget = target, as before
+        previousFraming = handoff;
         previousTarget = target;
-        previousDistance = Mathf.Lerp(previousDistance, distance, Mathf.SmoothStep(0f, 1f, switchBlend));
-        previousTargetHeight = targetHeight;
 
         target = newTarget;
-        distance = newDistance;
-        targetHeight = newTargetHeight;
+        framing = newFraming;
 
         switchBlend = targetSwitchTime > 0f ? 0f : 1f;
     }
 
-    /// <summary>Glides to a new target, keeping the current distance and pivot height.</summary>
+    /// <summary>
+    /// Glides to a new target with plain orbit framing: no shoulder offset, no tilt, default
+    /// look-up limit. Any current offset, tilt and limit blend back over the same glide.
+    /// </summary>
+    public void SetTarget(Transform newTarget, float newDistance, float newTargetHeight)
+    {
+        SetTarget(newTarget, new CameraFraming(newDistance, newTargetHeight));
+    }
+
+    /// <summary>Glides to a new target, keeping the current framing.</summary>
     public void SetTarget(Transform newTarget)
     {
-        SetTarget(newTarget, distance, targetHeight);
+        SetTarget(newTarget, framing);
+    }
+
+    /// <summary>
+    /// Changes the framing the camera is heading for (or holding) on the current target,
+    /// without starting a new glide: a switch in progress keeps its timing and simply ends on
+    /// the new values. Meant to be called every frame, e.g. for live Inspector tuning.
+    /// </summary>
+    public void SetFraming(CameraFraming newFraming)
+    {
+        framing = newFraming;
+    }
+
+    /// <summary>The framing with its look-up limit resolved (default and safety cap applied).</summary>
+    private CameraFraming Resolved(CameraFraming f)
+    {
+        f.maxLookUp = ResolveLookUp(f.maxLookUp);
+        return f;
+    }
+
+    private float ResolveLookUp(float maxLookUp)
+    {
+        return Mathf.Clamp(maxLookUp < 0f ? defaultMaxLookUp : maxLookUp, 0f, MaxLookUpLimit);
     }
 
     /// <summary>Returns the eased 0..1 progress of the current target switch.</summary>
@@ -307,6 +575,7 @@ public class ThirdPersonCamera : MonoBehaviour
         return pivotTarget != null ? pivotTarget.position + Vector3.up * height : lastPivot;
     }
 
+    /// <summary>Adds this frame's look input to yaw and pitch. The pitch limits are applied by the caller.</summary>
     private void ApplyLookInput()
     {
         Vector2 look = GameInput.Look.ReadValue<Vector2>();
@@ -329,8 +598,6 @@ public class ThirdPersonCamera : MonoBehaviour
             yaw += look.x * sensitivity;
             pitch += (invertY ? look.y : -look.y) * sensitivity;
         }
-
-        pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
     }
 
     /// <summary>Radial deadzone: zero below the threshold, then rescaled to 0..1.</summary>
