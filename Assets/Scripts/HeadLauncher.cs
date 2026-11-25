@@ -11,13 +11,10 @@ public class HeadLauncher : MonoBehaviour
     TrajectoryPredictor trajectoryPredictor;
     
     [Header("Throw")]
-    [Tooltip("Impulse magnitude applied to the head on launch.")]
+    [Tooltip("Fixed throw strength: impulse applied to the head on launch (N·s). " +
+             "Launch speed = this / head mass, plus the body's velocity if the head inherits it.")]
     [SerializeField] private float launchForce = 8f;
 
-    private float _additionalForce;
-    
-    [SerializeField] private float forceIncreaseRate = 0.5f;
-    [SerializeField] private float maxForce = 4f;
     [Tooltip("Degrees of upward bias added to the aim direction.")]
     [SerializeField] private float launchAngle = 20f;
 
@@ -120,25 +117,15 @@ public class HeadLauncher : MonoBehaviour
         // Throw only. Once the head is off, you walk the body over to it to get it back.
         if (IsAiming)
         {
-            Predict();
-
-            // One step per scroll notch / D-pad press.
-            if (GameInput.ThrowForceUp.WasPressedThisFrame())
-            {
-                _additionalForce += forceIncreaseRate;
-            }
-            else if (GameInput.ThrowForceDown.WasPressedThisFrame())
-            {
-                _additionalForce -= forceIncreaseRate;
-            }
-            _additionalForce= Mathf.Clamp(_additionalForce,0f,maxForce);
-
+            // One snapshot drives both the dots and the throw, so they can't disagree.
+            ProjectileProperties launch = CaptureLaunch();
+            trajectoryPredictor.ShowTrajectory(launch);
 
             if (GameInput.Attack.WasPressedThisFrame())
             {
-                Throw();
                 trajectoryPredictor.SetTrajectoryVisible(false);
-                _additionalForce = 0f; // reset force
+                trajectoryPredictor.NotifyThrown(launch, headController.Body);
+                headController.Launch(launch.initialVelocity);
                 // IsAiming stays true for the rest of this frame; next frame the head is
                 // detached, so SetAiming(false) ends aiming without touching head or camera.
             }
@@ -173,7 +160,6 @@ public class HeadLauncher : MonoBehaviour
         }
 
         trajectoryPredictor.SetTrajectoryVisible(false);
-        _additionalForce = 0f;
 
         // Only an aim cancelled with the head still on goes back to the body. A thrown or
         // knocked-off head is left alone: OnDetached already moved the camera to it.
@@ -186,13 +172,27 @@ public class HeadLauncher : MonoBehaviour
     /// <summary>Launches the head along the current aim.</summary>
     public void Throw()
     {
-        headController.Detach(ComputeLaunchForce());
+        headController.Launch(CaptureLaunch().initialVelocity);
     }
 
-    /// <summary>The impulse a throw applies right now. Shared by Throw and the aim arc.</summary>
-    private Vector3 ComputeLaunchForce()
+    /// <summary>
+    /// Everything the throw would use right now. Start point is the head's transform (the
+    /// head keeps that world pose when it unparents), not Rigidbody.position, which lags
+    /// behind for a kinematic body carried by a moving parent.
+    /// </summary>
+    private ProjectileProperties CaptureLaunch()
     {
-        return ComputeLaunchDirection() * (launchForce + _additionalForce);
+        Rigidbody headBody = headController.Body;
+        return new ProjectileProperties
+        {
+            initialPosition = headController.transform.position,
+            initialVelocity = headController.ComputeLaunchVelocity(ComputeLaunchDirection() * launchForce),
+            linearDamping = headBody.linearDamping,
+            radius = headController.WorldRadius,
+            collisionMask = headController.CollisionMask,
+            ignoreRoot = headController.BodyController != null ? headController.BodyController.transform : transform,
+            ignoreBody = headBody
+        };
     }
 
     /// <summary>
@@ -242,29 +242,5 @@ public class HeadLauncher : MonoBehaviour
             Head.transform.SetParent(throwSocket,worldPositionStays:false);
             cameraRig.SetTarget(throwCam, throwCamDistance, throwCamHeight);
         }
-    }
-
-    void Predict()
-    {
-        trajectoryPredictor.PredictTrajectory(ProjectileData());
-    }
-
-    ProjectileProperties ProjectileData()
-    {
-        
-        ProjectileProperties properties = new ProjectileProperties();
-
-        // Exactly the velocity Detach will give the head, including the body's running speed.
-        // It already accounts for the head's mass, so the predictor gets mass 1
-        // (it computes velocity = initialSpeed / mass * direction).
-        Vector3 launchVelocity = headController.ComputeLaunchVelocity(ComputeLaunchForce());
-
-        properties.direction = launchVelocity.normalized;
-        properties.initialPosition = Head.position;
-        properties.initialSpeed = launchVelocity.magnitude;
-        properties.mass = 1f;
-        properties.LinearDamping = Head.linearDamping;
-
-        return properties;
     }
 }

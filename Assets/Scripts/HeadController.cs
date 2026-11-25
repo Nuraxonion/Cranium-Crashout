@@ -90,10 +90,55 @@ public class HeadController : MonoBehaviour
         EnterAttachedState();
     }
 
+    /// <summary>The head's Rigidbody (for the throw prediction).</summary>
+    public Rigidbody Body => body;
+
+    /// <summary>World radius of the head's sphere collider (m), as the physics engine uses it.</summary>
+    public float WorldRadius
+    {
+        get
+        {
+            Vector3 s = transform.lossyScale;
+            return sphere.radius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
+        }
+    }
+
     /// <summary>
-    /// Pops the head off the body and launches it with <paramref name="force"/> as an impulse.
+    /// Layers a detached head collides with: the physics collision matrix for the head's layer,
+    /// plus the Rigidbody's and collider's Include Layers, minus their Exclude Layers.
+    /// </summary>
+    public int CollisionMask
+    {
+        get
+        {
+            int mask = 0;
+            for (int layer = 0; layer < 32; layer++)
+            {
+                if (!Physics.GetIgnoreLayerCollision(gameObject.layer, layer))
+                {
+                    mask |= 1 << layer;
+                }
+            }
+            mask |= body.includeLayers | sphere.includeLayers;
+            mask &= ~(body.excludeLayers | sphere.excludeLayers);
+            return mask;
+        }
+    }
+
+    /// <summary>
+    /// Pops the head off the body and launches it with <paramref name="force"/> as an impulse
+    /// (e.g. knocked off by a hazard).
     /// </summary>
     public void Detach(Vector3 force)
+    {
+        Launch(ComputeLaunchVelocity(force));
+    }
+
+    /// <summary>
+    /// Pops the head off the body and launches it with exactly <paramref name="velocity"/>.
+    /// The throw uses this with the velocity its trajectory prediction was made from.
+    /// </summary>
+    public void Launch(Vector3 velocity)
     {
         if (!IsAttached)
         {
@@ -105,10 +150,7 @@ public class HeadController : MonoBehaviour
 
         // The collider must be enabled before IgnoreCollision, or the pairing won't register.
         sphere.enabled = true;
-        if (bodyController != null)
-        {
-            Physics.IgnoreCollision(sphere, bodyController, true);
-        }
+        IgnorePlayerColliders();
 
         body.isKinematic = false;
         body.useGravity = true;
@@ -131,15 +173,35 @@ public class HeadController : MonoBehaviour
             hitZone.enabled = false;
         }
 
-        // Replaces anything left over from being dragged around kinematically. The same
-        // value feeds the aim arc, so the prediction matches the real throw.
-        body.linearVelocity = ComputeLaunchVelocity(force);
+        // Replaces anything left over from being dragged around kinematically. The throw
+        // passes the same value its dot prediction was made from.
+        body.linearVelocity = velocity;
         body.angularVelocity = Vector3.zero;
 
         body.AddTorque(UnityEngine.Random.insideUnitSphere * launchTorque, ForceMode.Impulse);
 
         IsAttached = false;
         OnDetached?.Invoke();
+    }
+
+    /// <summary>
+    /// The thrown head never collides with its own player: not the CharacterController and not
+    /// any other collider on the body (Body capsule, sword, ...). The throw prediction skips the
+    /// same colliders. Runs after unparenting, so the head's own colliders aren't in the list.
+    /// </summary>
+    private void IgnorePlayerColliders()
+    {
+        if (bodyController == null)
+        {
+            return;
+        }
+        foreach (Collider other in bodyController.GetComponentsInChildren<Collider>(includeInactive: true))
+        {
+            if (other != sphere && !other.transform.IsChildOf(transform))
+            {
+                Physics.IgnoreCollision(sphere, other, true);
+            }
+        }
     }
 
     /// <summary>
