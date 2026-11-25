@@ -40,6 +40,7 @@ public class HeadController : MonoBehaviour
     private SphereCollider sphere;
     private Vector3 attachedLocalScale;
     private float detachTime;
+    
 
     /// <summary>True while the head is riding on the body.</summary>
     public bool IsAttached { get; private set; }
@@ -298,6 +299,17 @@ public class HeadController : MonoBehaviour
         IsAttached = true;
     }
 
+   
+    void OnCollisionEnter(Collision collision)
+    {
+        if (collision.gameObject.TryGetComponent<EnemyBase>(out EnemyBase enemy)) // check for enemy
+        {
+            if (body.linearVelocity.sqrMagnitude > 0.01f)     // still moving
+            {
+                enemy.Stun();
+            }
+        }
+    }
     private void Update()
     {
         // Safety net: a head that falls out of the level snaps back onto the body.
