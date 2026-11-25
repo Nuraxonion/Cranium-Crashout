@@ -86,8 +86,22 @@ public class ThirdPersonCamera : MonoBehaviour
     private Vector2 previousShoulderOffset;
     private float currentShoulderLength; // after wall clamping, eased like currentDistance
 
+    // Extra downward tilt of the view only (degrees, + = down). Blends like the shoulder
+    // offset. The orbit position and AimRotation ignore it.
+    private float pitchOffset;
+    private float previousPitchOffset;
+
+    // Keeps the tilted view short of straight up/down, so it can never flip over.
+    const float MaxViewPitch = 89f;
+
     private float currentDistance;
     private readonly RaycastHit[] hits = new RaycastHit[8];
+
+    /// <summary>
+    /// The mouse/stick look rotation without the visual pitch offset. Aiming uses this, so a
+    /// tilted view never changes where a throw goes. Equals transform.rotation while the offset is 0.
+    /// </summary>
+    public Quaternion AimRotation => Quaternion.Euler(pitch, yaw, 0f);
 
     /// <summary>The hierarchy excluded from collision. Settable so the scene builder can wire it up.</summary>
     public Transform IgnoreRoot
@@ -149,6 +163,7 @@ public class ThirdPersonCamera : MonoBehaviour
         Vector3 pivot = Vector3.Lerp(PivotOf(previousTarget, previousTargetHeight), PivotOf(target, targetHeight), t);
         float blendedDistance = Mathf.Lerp(previousDistance, distance, t);
         Vector2 blendedShoulder = Vector2.Lerp(previousShoulderOffset, shoulderOffset, t);
+        float blendedPitchOffset = Mathf.Lerp(previousPitchOffset, pitchOffset, t);
         lastPivot = pivot;
 
         Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
@@ -171,8 +186,11 @@ public class ThirdPersonCamera : MonoBehaviour
 
         transform.position = PullOutOfGeometry(shoulderPivot, smoothed);
 
-        // Rotation is set directly so aiming never lags behind the mouse.
-        transform.rotation = rotation;
+        // Rotation is set directly so aiming never lags behind the mouse. The pitch offset only
+        // tilts the view: position, collision and AimRotation all use the untilted rotation.
+        // The mouse pitch keeps its own clamps; the sum is only kept short of vertical.
+        float viewPitch = Mathf.Clamp(pitch + blendedPitchOffset, -MaxViewPitch, MaxViewPitch);
+        transform.rotation = Quaternion.Euler(viewPitch, yaw, 0f);
     }
 
     /// <summary>
@@ -301,10 +319,11 @@ public class ThirdPersonCamera : MonoBehaviour
     }
 
     /// <summary>
-    /// Glides to a new target, distance, pivot height and shoulder offset instead of cutting
-    /// to them. Safe to call at any time, including mid-blend.
+    /// Glides to a new target, distance, pivot height, shoulder offset and view tilt
+    /// (<paramref name="newPitchOffset"/>, degrees, + = down) instead of cutting to them.
+    /// Safe to call at any time, including mid-blend.
     /// </summary>
-    public void SetTarget(Transform newTarget, float newDistance, float newTargetHeight, Vector2 newShoulderOffset)
+    public void SetTarget(Transform newTarget, float newDistance, float newTargetHeight, Vector2 newShoulderOffset, float newPitchOffset = 0f)
     {
         // Hand off from wherever the blend currently is, so an interrupted switch
         // continues from the live framing rather than jumping back to the old one.
@@ -313,28 +332,30 @@ public class ThirdPersonCamera : MonoBehaviour
         previousDistance = Mathf.Lerp(previousDistance, distance, blend);
         previousTargetHeight = targetHeight;
         previousShoulderOffset = Vector2.Lerp(previousShoulderOffset, shoulderOffset, blend);
+        previousPitchOffset = Mathf.Lerp(previousPitchOffset, pitchOffset, blend);
 
         target = newTarget;
         distance = newDistance;
         targetHeight = newTargetHeight;
         shoulderOffset = newShoulderOffset;
+        pitchOffset = newPitchOffset;
 
         switchBlend = targetSwitchTime > 0f ? 0f : 1f;
     }
 
     /// <summary>
-    /// Glides to a new target with plain orbit framing (no shoulder offset). Any current
-    /// offset blends back to zero over the same glide.
+    /// Glides to a new target with plain orbit framing (no shoulder offset, no tilt). Any
+    /// current offset and tilt blend back to zero over the same glide.
     /// </summary>
     public void SetTarget(Transform newTarget, float newDistance, float newTargetHeight)
     {
-        SetTarget(newTarget, newDistance, newTargetHeight, Vector2.zero);
+        SetTarget(newTarget, newDistance, newTargetHeight, Vector2.zero, 0f);
     }
 
-    /// <summary>Glides to a new target, keeping the current distance, pivot height and shoulder offset.</summary>
+    /// <summary>Glides to a new target, keeping the current distance, pivot height, shoulder offset and tilt.</summary>
     public void SetTarget(Transform newTarget)
     {
-        SetTarget(newTarget, distance, targetHeight, shoulderOffset);
+        SetTarget(newTarget, distance, targetHeight, shoulderOffset, pitchOffset);
     }
 
     /// <summary>
@@ -342,11 +363,12 @@ public class ThirdPersonCamera : MonoBehaviour
     /// without starting a new glide: a switch in progress keeps its timing and simply ends on
     /// the new values. Meant to be called every frame, e.g. for live Inspector tuning.
     /// </summary>
-    public void SetFraming(float newDistance, float newTargetHeight, Vector2 newShoulderOffset)
+    public void SetFraming(float newDistance, float newTargetHeight, Vector2 newShoulderOffset, float newPitchOffset)
     {
         distance = newDistance;
         targetHeight = newTargetHeight;
         shoulderOffset = newShoulderOffset;
+        pitchOffset = newPitchOffset;
     }
 
     /// <summary>Returns the eased 0..1 progress of the current target switch.</summary>

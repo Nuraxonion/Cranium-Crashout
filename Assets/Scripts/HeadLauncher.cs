@@ -36,6 +36,10 @@ public class HeadLauncher : MonoBehaviour
              "Moves the camera beside the held head so it looks past it. Blends in and out with the camera glide.")]
     [SerializeField] private Vector2 aimShoulderOffset = new Vector2(0.45f, 0.15f);
 
+    [Tooltip("Extra downward tilt of the camera view while aiming (degrees, + = down). Visual only: " +
+             "the throw direction still follows the mouse pitch without this tilt.")]
+    [SerializeField] private float aimCameraPitchOffset = 10f;
+
     [Tooltip("Where the held head sits while aiming, relative to Throw Socket (m; x = right, y = up, z = forward). " +
              "Move it out of the line of sight. Walls pull it back toward the body automatically.")]
     [SerializeField] private Vector3 aimHeadOffset = new Vector3(0f, -0.1f, 0.3f);
@@ -156,7 +160,7 @@ public class HeadLauncher : MonoBehaviour
             // Only updates the values the camera glide is heading for; never restarts it.
             if (cameraRig != null)
             {
-                cameraRig.SetFraming(aimCameraDistance, aimCameraHeight, aimShoulderOffset);
+                cameraRig.SetFraming(aimCameraDistance, aimCameraHeight, aimShoulderOffset, aimCameraPitchOffset);
             }
 
             // Place the head first: the snapshot below reads its actual position.
@@ -245,15 +249,18 @@ public class HeadLauncher : MonoBehaviour
     /// </summary>
     private Vector3 ComputeLaunchDirection()
     {
-        Transform cam = cameraRig  ? cameraRig.transform : transform;
+        // The look rotation without the aim view tilt, so the tilt is purely visual.
+        Quaternion aim = cameraRig ? cameraRig.AimRotation : transform.rotation;
+        Vector3 aimForward = aim * Vector3.forward;
+        Vector3 aimRight = aim * Vector3.right;
 
         if (useCameraPitch)
         {
             // Negative angle around the right axis pitches the direction up in Unity.
-            return Quaternion.AngleAxis(-launchAngle, cam.right) * cam.forward;
+            return Quaternion.AngleAxis(-launchAngle, aimRight) * aimForward;
         }
 
-        Vector3 flat = Vector3.ProjectOnPlane(cam.forward, Vector3.up);
+        Vector3 flat = Vector3.ProjectOnPlane(aimForward, Vector3.up);
 
         // Straight down (or up) flattens to nothing; fall back to the body's own facing.
         flat = flat.sqrMagnitude > 0.0001f ? flat.normalized : transform.forward;
@@ -303,7 +310,7 @@ public class HeadLauncher : MonoBehaviour
             headGlideFromLocal = Head.transform.localPosition;
             headGlideFromRotation = Head.transform.localRotation;
             headGlideStartTime = Time.time;
-            cameraRig.SetTarget(bodyTarget, aimCameraDistance, aimCameraHeight, aimShoulderOffset);
+            cameraRig.SetTarget(bodyTarget, aimCameraDistance, aimCameraHeight, aimShoulderOffset, aimCameraPitchOffset);
         }
     }
 
