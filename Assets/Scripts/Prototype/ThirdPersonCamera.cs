@@ -80,6 +80,12 @@ public class ThirdPersonCamera : MonoBehaviour
     private float switchBlend = 1f; // 1 means "no switch in progress".
     private Vector3 lastPivot;
 
+    // Over-the-shoulder shift relative to the camera (x = right, y = up). Blends with every
+    // target switch like distance and height; 0 for plain orbit framing.
+    private Vector2 shoulderOffset;
+    private Vector2 previousShoulderOffset;
+    private float currentShoulderLength; // after wall clamping, eased like currentDistance
+
     private float currentDistance;
     private readonly RaycastHit[] hits = new RaycastHit[8];
 
@@ -142,13 +148,18 @@ public class ThirdPersonCamera : MonoBehaviour
         float t = AdvanceSwitchBlend();
         Vector3 pivot = Vector3.Lerp(PivotOf(previousTarget, previousTargetHeight), PivotOf(target, targetHeight), t);
         float blendedDistance = Mathf.Lerp(previousDistance, distance, t);
+        Vector2 blendedShoulder = Vector2.Lerp(previousShoulderOffset, shoulderOffset, t);
         lastPivot = pivot;
 
         Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
 
+        // Shift sideways/up first (stopping short of walls), then orbit back from there, so the
+        // camera looks past the player parallel to the aim line.
+        Vector3 shoulderPivot = ApplyShoulderOffset(pivot, rotation, blendedShoulder);
+
         // Pull in if there is geometry between the target and where the camera wants to be.
-        UpdateCollisionDistance(pivot, rotation, blendedDistance);
-        Vector3 desiredPosition = pivot - rotation * Vector3.forward * currentDistance;
+        UpdateCollisionDistance(shoulderPivot, rotation, blendedDistance);
+        Vector3 desiredPosition = shoulderPivot - rotation * Vector3.forward * currentDistance;
 
         // Backstop for anything the sweep's layer mask excludes, and for a low pivot
         // (a head on the ground) being orbited from below.
@@ -158,10 +169,33 @@ public class ThirdPersonCamera : MonoBehaviour
             ? Vector3.SmoothDamp(transform.position, desiredPosition, ref followVelocity, followSmoothTime)
             : desiredPosition;
 
-        transform.position = PullOutOfGeometry(pivot, smoothed);
+        transform.position = PullOutOfGeometry(shoulderPivot, smoothed);
 
         // Rotation is set directly so aiming never lags behind the mouse.
         transform.rotation = rotation;
+    }
+
+    /// <summary>
+    /// Moves the pivot by the shoulder offset (camera right / up). A wall on that side shortens
+    /// the shift instantly; it grows back at collisionReturnSpeed once the wall is gone.
+    /// </summary>
+    private Vector3 ApplyShoulderOffset(Vector3 pivot, Quaternion rotation, Vector2 offset)
+    {
+        Vector3 shift = rotation * new Vector3(offset.x, offset.y, 0f);
+        float length = shift.magnitude;
+        if (length < 0.0001f)
+        {
+            currentShoulderLength = 0f;
+            return pivot;
+        }
+
+        Vector3 direction = shift / length;
+        float wanted = Mathf.Max(0f, RawSweepDistance(pivot, direction, length));
+        currentShoulderLength = wanted < currentShoulderLength
+            ? wanted
+            : Mathf.MoveTowards(currentShoulderLength, wanted, collisionReturnSpeed * Time.deltaTime);
+
+        return pivot + direction * currentShoulderLength;
     }
 
     /// <summary>
@@ -206,6 +240,12 @@ public class ThirdPersonCamera : MonoBehaviour
     /// </summary>
     private float SweepDistance(Vector3 origin, Vector3 direction, float maxDistance)
     {
+        return Mathf.Max(RawSweepDistance(origin, direction, maxDistance), minCollisionDistance);
+    }
+
+    /// <summary>Like <see cref="SweepDistance"/>, without the minCollisionDistance floor (can be negative).</summary>
+    private float RawSweepDistance(Vector3 origin, Vector3 direction, float maxDistance)
+    {
         float allowed = maxDistance;
 
         // Thick sweep: keeps clearance when approaching a surface at a shallow angle.
@@ -236,7 +276,7 @@ public class ThirdPersonCamera : MonoBehaviour
             }
         }
 
-        return Mathf.Max(allowed, minCollisionDistance);
+        return allowed;
     }
 
     /// <summary>
@@ -261,28 +301,52 @@ public class ThirdPersonCamera : MonoBehaviour
     }
 
     /// <summary>
-    /// Glides to a new target, distance and pivot height instead of cutting to them.
-    /// Safe to call at any time, including mid-blend.
+    /// Glides to a new target, distance, pivot height and shoulder offset instead of cutting
+    /// to them. Safe to call at any time, including mid-blend.
     /// </summary>
-    public void SetTarget(Transform newTarget, float newDistance, float newTargetHeight)
+    public void SetTarget(Transform newTarget, float newDistance, float newTargetHeight, Vector2 newShoulderOffset)
     {
         // Hand off from wherever the blend currently is, so an interrupted switch
         // continues from the live framing rather than jumping back to the old one.
+        float blend = Mathf.SmoothStep(0f, 1f, switchBlend);
         previousTarget = target;
-        previousDistance = Mathf.Lerp(previousDistance, distance, Mathf.SmoothStep(0f, 1f, switchBlend));
+        previousDistance = Mathf.Lerp(previousDistance, distance, blend);
         previousTargetHeight = targetHeight;
+        previousShoulderOffset = Vector2.Lerp(previousShoulderOffset, shoulderOffset, blend);
 
         target = newTarget;
         distance = newDistance;
         targetHeight = newTargetHeight;
+        shoulderOffset = newShoulderOffset;
 
         switchBlend = targetSwitchTime > 0f ? 0f : 1f;
     }
 
-    /// <summary>Glides to a new target, keeping the current distance and pivot height.</summary>
+    /// <summary>
+    /// Glides to a new target with plain orbit framing (no shoulder offset). Any current
+    /// offset blends back to zero over the same glide.
+    /// </summary>
+    public void SetTarget(Transform newTarget, float newDistance, float newTargetHeight)
+    {
+        SetTarget(newTarget, newDistance, newTargetHeight, Vector2.zero);
+    }
+
+    /// <summary>Glides to a new target, keeping the current distance, pivot height and shoulder offset.</summary>
     public void SetTarget(Transform newTarget)
     {
-        SetTarget(newTarget, distance, targetHeight);
+        SetTarget(newTarget, distance, targetHeight, shoulderOffset);
+    }
+
+    /// <summary>
+    /// Changes the framing the camera is heading for (or holding) on the current target,
+    /// without starting a new glide: a switch in progress keeps its timing and simply ends on
+    /// the new values. Meant to be called every frame, e.g. for live Inspector tuning.
+    /// </summary>
+    public void SetFraming(float newDistance, float newTargetHeight, Vector2 newShoulderOffset)
+    {
+        distance = newDistance;
+        targetHeight = newTargetHeight;
+        shoulderOffset = newShoulderOffset;
     }
 
     /// <summary>Returns the eased 0..1 progress of the current target switch.</summary>

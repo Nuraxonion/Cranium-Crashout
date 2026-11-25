@@ -25,9 +25,23 @@ public class HeadLauncher : MonoBehaviour
     [SerializeField] private float bodyDistance = 4.5f;
     [SerializeField] private float bodyHeight = 1.4f;
     
-    [Header("Camera framing: throw")]
-    [SerializeField] private float throwCamDistance = 4.5f;
-    [SerializeField] private float throwCamHeight = 1.4f;
+    [Header("Aim framing (live-tunable in Play mode)")]
+    [Tooltip("Camera distance behind the pivot while aiming (m).")]
+    [SerializeField] private float aimCameraDistance = 3f;
+
+    [Tooltip("Height of the aim pivot above the body target (m).")]
+    [SerializeField] private float aimCameraHeight = 1.2f;
+
+    [Tooltip("Over-the-shoulder shift while aiming, relative to the camera: x = right, y = up (m). " +
+             "Moves the camera beside the held head so it looks past it. Blends in and out with the camera glide.")]
+    [SerializeField] private Vector2 aimShoulderOffset = new Vector2(0.45f, 0.15f);
+
+    [Tooltip("Where the held head sits while aiming, relative to Throw Socket (m; x = right, y = up, z = forward). " +
+             "Move it out of the line of sight. Walls pull it back toward the body automatically.")]
+    [SerializeField] private Vector3 aimHeadOffset = new Vector3(0f, -0.1f, 0.3f);
+
+    [Tooltip("Seconds the head takes to glide from the neck to the aim position. 0 = snap.")]
+    [SerializeField, Min(0f)] private float headMoveTime = 0.15f;
 
     [Header("Camera framing: head")]
     [Tooltip("Shorter than the body distance, so the view sits down near the skull.")]
@@ -41,8 +55,20 @@ public class HeadLauncher : MonoBehaviour
     [Tooltip("What the camera returns to when the head is back on. Usually the body root.")]
     [SerializeField] private Transform bodyTarget;
     [SerializeField] private Transform headSocket;
-    [SerializeField] private Transform throwCam;
     [SerializeField] private Transform throwSocket;
+
+    // Gap kept between the held head and a wall it is pulled back from (m). Bigger than
+    // PhysX's default contact offset, so the launch never starts in contact.
+    const float HeadWallClearance = 0.02f;
+    // Sphere cast hits for the head placement.
+    const int MaxPlacementHits = 16;
+
+    private readonly RaycastHit[] placementHits = new RaycastHit[MaxPlacementHits];
+    private Vector3 headRestLocalPosition;
+    private Quaternion headRestLocalRotation = Quaternion.identity;
+    private Vector3 headGlideFromLocal;
+    private Quaternion headGlideFromRotation = Quaternion.identity;
+    private float headGlideStartTime;
 
     /// <summary>The head this launcher throws. Settable so the scene builder can wire it up.</summary>
     public HeadController HeadController
@@ -94,6 +120,16 @@ public class HeadLauncher : MonoBehaviour
         }
     }
 
+    private void Awake()
+    {
+        if (Head != null)
+        {
+            // The head's pose on the neck, restored when an aim is cancelled.
+            headRestLocalPosition = Head.transform.localPosition;
+            headRestLocalRotation = Head.transform.localRotation;
+        }
+    }
+
     private void Start()
     {
         // Make the camera's live values agree with these presets from frame one.
@@ -117,6 +153,15 @@ public class HeadLauncher : MonoBehaviour
         // Throw only. Once the head is off, you walk the body over to it to get it back.
         if (IsAiming)
         {
+            // Only updates the values the camera glide is heading for; never restarts it.
+            if (cameraRig != null)
+            {
+                cameraRig.SetFraming(aimCameraDistance, aimCameraHeight, aimShoulderOffset);
+            }
+
+            // Place the head first: the snapshot below reads its actual position.
+            UpdateHeldHeadPose();
+
             // One snapshot drives both the dots and the throw, so they can't disagree.
             ProjectileProperties launch = CaptureLaunch();
             trajectoryPredictor.ShowTrajectory(launch);
@@ -225,22 +270,102 @@ public class HeadLauncher : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Back to the body framing. The 3-argument SetTarget has no shoulder offset, so the aim
+    /// offset blends back to 0 over the same glide instead of snapping.
+    /// </summary>
     private void FocusBody()
     {
-        
         if (cameraRig != null && bodyTarget != null)
         {
-            Head.transform.SetParent(headSocket,worldPositionStays:false);
+            // An aim cancelled with the head still on: put it back on the neck in its rest pose.
+            bool fromAim = Head.transform.parent == throwSocket;
+            Head.transform.SetParent(headSocket, worldPositionStays: false);
+            if (fromAim)
+            {
+                Head.transform.localPosition = headRestLocalPosition;
+                Head.transform.localRotation = headRestLocalRotation;
+            }
             cameraRig.SetTarget(bodyTarget, bodyDistance, bodyHeight);
         }
     }
+
+    /// <summary>
+    /// Aim framing: the camera glides to the body root with the shoulder offset (it no longer
+    /// uses the Throw Camera Socket), and the head starts gliding from the neck to the aim spot.
+    /// </summary>
     private void FocusThrow()
     {
-        
-        if (cameraRig != null && bodyTarget != null )
+        if (cameraRig != null && bodyTarget != null)
         {
-            Head.transform.SetParent(throwSocket,worldPositionStays:false);
-            cameraRig.SetTarget(throwCam, throwCamDistance, throwCamHeight);
+            // Keep the world pose so the head glides from where it is instead of jumping.
+            Head.transform.SetParent(throwSocket, worldPositionStays: true);
+            headGlideFromLocal = Head.transform.localPosition;
+            headGlideFromRotation = Head.transform.localRotation;
+            headGlideStartTime = Time.time;
+            cameraRig.SetTarget(bodyTarget, aimCameraDistance, aimCameraHeight, aimShoulderOffset);
         }
+    }
+
+    /// <summary>
+    /// Moves the held head toward Aim Head Offset (gliding in after aiming starts) and keeps it
+    /// out of walls: a sphere of the head's size is swept from the player's centre line to the
+    /// wanted spot, and the head stops just short of anything in the way.
+    /// </summary>
+    private void UpdateHeldHeadPose()
+    {
+        if (Head == null || throwSocket == null || Head.transform.parent != throwSocket)
+        {
+            return;
+        }
+
+        float glide = headMoveTime > 0f ? Mathf.Clamp01((Time.time - headGlideStartTime) / headMoveTime) : 1f;
+        glide = Mathf.SmoothStep(0f, 1f, glide);
+
+        Vector3 wantedLocal = Vector3.Lerp(headGlideFromLocal, aimHeadOffset, glide);
+        Head.transform.localRotation = Quaternion.Slerp(headGlideFromRotation, Quaternion.identity, glide);
+        Head.transform.position = KeepHeadOutOfWalls(throwSocket.TransformPoint(wantedLocal));
+    }
+
+    /// <summary>
+    /// The closest free spot to <paramref name="wanted"/> on the line from the player's centre
+    /// line. That start point is inside the CharacterController, which never overlaps walls,
+    /// so it is free space. Only the layers the head collides with count; the player is skipped.
+    /// </summary>
+    private Vector3 KeepHeadOutOfWalls(Vector3 wanted)
+    {
+        CharacterController controller = headController.BodyController;
+        if (controller == null)
+        {
+            return wanted;
+        }
+
+        Transform playerRoot = controller.transform;
+        Vector3 centre = playerRoot.TransformPoint(controller.center);
+        float halfSegment = Mathf.Max(0f, controller.height * 0.5f - controller.radius) * playerRoot.lossyScale.y;
+        Vector3 origin = new Vector3(centre.x, Mathf.Clamp(wanted.y, centre.y - halfSegment, centre.y + halfSegment), centre.z);
+
+        Vector3 delta = wanted - origin;
+        float length = delta.magnitude;
+        if (length < 0.0001f)
+        {
+            return wanted;
+        }
+        Vector3 direction = delta / length;
+
+        int hitCount = Physics.SphereCastNonAlloc(origin, headController.WorldRadius, direction, placementHits, length,
+                                                  headController.CollisionMask, QueryTriggerInteraction.Ignore);
+        float allowed = length;
+        for (int i = 0; i < hitCount; i++)
+        {
+            Collider other = placementHits[i].collider;
+            if (other.transform.IsChildOf(playerRoot) || other.attachedRigidbody == headController.Body)
+            {
+                continue;
+            }
+            allowed = Mathf.Min(allowed, placementHits[i].distance - HeadWallClearance);
+        }
+
+        return origin + direction * Mathf.Max(0f, allowed);
     }
 }
