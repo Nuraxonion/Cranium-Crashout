@@ -81,7 +81,7 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
-
+        
         Vector3 input = ReadMoveInput();
         bool isMoving = input.magnitude > moveDeadzone;
         if (!isMoving) input = Vector3.zero;
@@ -296,6 +296,11 @@ private void CheckInput(Vector3 input, bool blockHeld)
     private bool canJump()
     {
         return Time.time - lastGroundedTime <= coyoteTime;
+    }
+    public void ResetMovement()
+    {
+        _moveDirection = Vector3.zero;
+        _knockback = Vector3.zero;
     }
 
    

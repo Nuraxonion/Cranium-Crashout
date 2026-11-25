@@ -67,7 +67,12 @@ public class Health : MonoBehaviour
     {
         IsDead = true;
 
-        if (CompareTag("Player")) Debug.unityLogger.Log("Player is dead");
+        if (CompareTag("Player"))
+        {
+            Debug.unityLogger.Log("Player is dead");
+            OnDied?.Invoke();
+            return;
+        }
         else Debug.Log(gameObject.name + " died");
 
         if (animator != null) animator.SetTrigger("Dead");
@@ -104,5 +109,11 @@ public class Health : MonoBehaviour
 
         if (animator != null) animator.SetTrigger("Hit");
         OnDamaged?.Invoke(info);
+    }
+    public void Revive()
+    {
+        currentHealth = maxHealth;
+        OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        IsDead = false;
     }
 }
