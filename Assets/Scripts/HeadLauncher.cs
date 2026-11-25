@@ -21,6 +21,14 @@ public class HeadLauncher : MonoBehaviour
     [Tooltip("On: looking up throws high and looking down throws low. Off: always the same arc.")]
     [SerializeField] private bool useCameraPitch = true;
 
+    [Tooltip("Aim elevation (degrees above horizontal) where the Launch Angle bias starts to fade out. " +
+             "Below it, throws are unchanged. Fading keeps steep throws from going past vertical.")]
+    [SerializeField, Range(-90f, 90f)] private float launchAngleFadeStart = 45f;
+
+    [Tooltip("Aim elevation (degrees) where the Launch Angle bias is gone (90 = straight up). The launch " +
+             "elevation always rises with the aim; if the fade is narrower than Launch Angle allows, its start is moved down.")]
+    [SerializeField, Range(-90f, 90f)] private float launchAngleFadeEnd = 90f;
+
     [Header("Camera framing: body")]
     [SerializeField] private float bodyDistance = 4.5f;
     [SerializeField] private float bodyHeight = 1.4f;
@@ -39,6 +47,10 @@ public class HeadLauncher : MonoBehaviour
     [Tooltip("Extra downward tilt of the camera view while aiming (degrees, + = down). Visual only: " +
              "the throw direction still follows the mouse pitch without this tilt.")]
     [SerializeField] private float aimCameraPitchOffset = 10f;
+
+    [Tooltip("How far up you can aim (degrees above horizontal). The body camera's limit is Default Max Look Up " +
+             "on the camera; the limit blends with the camera glide.")]
+    [SerializeField, Range(0f, 89f)] private float aimMaxLookUp = 82f;
 
     [Tooltip("Where the held head sits while aiming, relative to Throw Socket (m; x = right, y = up, z = forward). " +
              "Move it out of the line of sight. Walls pull it back toward the body automatically.")]
@@ -160,7 +172,7 @@ public class HeadLauncher : MonoBehaviour
             // Only updates the values the camera glide is heading for; never restarts it.
             if (cameraRig != null)
             {
-                cameraRig.SetFraming(aimCameraDistance, aimCameraHeight, aimShoulderOffset, aimCameraPitchOffset);
+                cameraRig.SetFraming(AimFraming);
             }
 
             // Place the head first: the snapshot below reads its actual position.
@@ -257,7 +269,8 @@ public class HeadLauncher : MonoBehaviour
         if (useCameraPitch)
         {
             // Negative angle around the right axis pitches the direction up in Unity.
-            return Quaternion.AngleAxis(-launchAngle, aimRight) * aimForward;
+            float aimElevation = Mathf.Asin(Mathf.Clamp(aimForward.y, -1f, 1f)) * Mathf.Rad2Deg;
+            return Quaternion.AngleAxis(-LaunchAngleBias(aimElevation), aimRight) * aimForward;
         }
 
         Vector3 flat = Vector3.ProjectOnPlane(aimForward, Vector3.up);
@@ -268,6 +281,38 @@ public class HeadLauncher : MonoBehaviour
         float radians = launchAngle * Mathf.Deg2Rad;
         return flat * Mathf.Cos(radians) + Vector3.up * Mathf.Sin(radians);
     }
+
+    /// <summary>
+    /// Upward bias added to the aim: the full Launch Angle below the fade, fading linearly to 0
+    /// at the fade end. Launch elevation = aim + bias then always rises with the aim (the fade
+    /// is kept wider than the bias) and never passes vertical. Identical to the old fixed bias
+    /// below the fade start, so normal throws don't change.
+    /// </summary>
+    private float LaunchAngleBias(float aimElevation)
+    {
+        float end = Mathf.Clamp(launchAngleFadeEnd, -90f, 90f);
+        float start = Mathf.Min(launchAngleFadeStart, end);
+
+        // Inside the fade, elevation slope = 1 - launchAngle / (end - start): must stay above 0.
+        if (launchAngle > 0f && end - start <= launchAngle)
+        {
+            start = end - launchAngle - 1f;
+        }
+
+        if (aimElevation <= start)
+        {
+            return launchAngle;
+        }
+        if (aimElevation >= end)
+        {
+            return 0f;
+        }
+        return launchAngle * (end - aimElevation) / (end - start);
+    }
+
+    /// <summary>The aim camera framing, from the Aim framing fields (read live every frame).</summary>
+    private CameraFraming AimFraming =>
+        new CameraFraming(aimCameraDistance, aimCameraHeight, aimShoulderOffset, aimCameraPitchOffset, aimMaxLookUp);
 
     private void FocusHead()
     {
@@ -310,7 +355,7 @@ public class HeadLauncher : MonoBehaviour
             headGlideFromLocal = Head.transform.localPosition;
             headGlideFromRotation = Head.transform.localRotation;
             headGlideStartTime = Time.time;
-            cameraRig.SetTarget(bodyTarget, aimCameraDistance, aimCameraHeight, aimShoulderOffset, aimCameraPitchOffset);
+            cameraRig.SetTarget(bodyTarget, AimFraming);
         }
     }
 
