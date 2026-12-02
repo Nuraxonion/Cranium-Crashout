@@ -164,6 +164,9 @@ public class ThirdPersonCamera : MonoBehaviour
     private float orbitDistance;         // after look-up dolly and floor clearance, smoothed
     private float orbitDistanceVelocity;
 
+    // Set by SnapToTarget: the next LateUpdate skips all smoothing once.
+    private bool snapNextFrame;
+
     private Camera cam;
     private readonly RaycastHit[] hits = new RaycastHit[8];
 
@@ -253,17 +256,25 @@ public class ThirdPersonCamera : MonoBehaviour
 
         // Looking up: closer in, and never below Floor Clearance over the real floor. Smoothed.
         float wantedOrbit = FloorLimitedDistance(shoulderPivot, back, blended.distance * LookUpDollyScale());
-        orbitDistance = floorAdjustSmoothTime > 0f
+        orbitDistance = floorAdjustSmoothTime > 0f && !snapNextFrame
             ? Mathf.SmoothDamp(orbitDistance, wantedOrbit, ref orbitDistanceVelocity, floorAdjustSmoothTime)
             : wantedOrbit;
+
+        // After a snap the old collision distance belongs to another place. Infinity makes
+        // UpdateCollisionDistance take the new value at once instead of easing out to it.
+        if (snapNextFrame)
+        {
+            currentDistance = float.PositiveInfinity;
+        }
 
         // Pull in if there is geometry between the target and where the camera wants to be.
         UpdateCollisionDistance(shoulderPivot, back, orbitDistance);
         Vector3 desiredPosition = shoulderPivot + back * currentDistance;
 
-        Vector3 smoothed = followSmoothTime > 0f
+        Vector3 smoothed = followSmoothTime > 0f && !snapNextFrame
             ? Vector3.SmoothDamp(transform.position, desiredPosition, ref followVelocity, followSmoothTime)
             : desiredPosition;
+        snapNextFrame = false;
 
         transform.position = PullOutOfGeometry(shoulderPivot, smoothed);
 
@@ -493,6 +504,28 @@ public class ThirdPersonCamera : MonoBehaviour
         }
 
         return target != null && other.transform.IsChildOf(target);
+    }
+
+    /// <summary>
+    /// Cuts straight to the current target, looking along <paramref name="newYaw"/> (degrees
+    /// around the world Y axis), with no glide and no follow lag. For teleports such as a
+    /// respawn: smoothing would sweep the camera across the whole level to the new spot.
+    /// The pitch is kept. Takes effect in this frame's LateUpdate.
+    /// </summary>
+    public void SnapToTarget(float newYaw)
+    {
+        yaw = newYaw;
+
+        // End any target switch in progress: both ends of the blend become the current target.
+        previousTarget = target;
+        previousFraming = Resolved(framing);
+        switchBlend = 1f;
+
+        // Forget the old speeds, or SmoothDamp would carry them into the next frames.
+        followVelocity = Vector3.zero;
+        orbitDistanceVelocity = 0f;
+
+        snapNextFrame = true;
     }
 
     /// <summary>

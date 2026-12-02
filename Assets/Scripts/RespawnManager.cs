@@ -9,6 +9,8 @@ public class RespawnManager : MonoBehaviour
    [SerializeField] private float respawnDelay = 2f;
    [Tooltip("Optional. Filled from the HeadLauncher on this GameObject if left empty.")]
    [SerializeField] private HeadController headController;
+   [Tooltip("Optional. Filled from the HeadLauncher on this GameObject if left empty.")]
+   [SerializeField] private ThirdPersonCamera cameraRig;
    private bool respawning;
    
    
@@ -27,11 +29,12 @@ public class RespawnManager : MonoBehaviour
        characterController = GetComponent<CharacterController>();
 
        // The head is no child of the body while it is thrown, so ask the launcher for it.
-       // HeadLauncher holds the same reference the throw uses.
-       if (headController == null)
+       // HeadLauncher holds the same head and camera references the throw uses.
+       HeadLauncher launcher = GetComponent<HeadLauncher>();
+       if (launcher != null)
        {
-           HeadLauncher launcher = GetComponent<HeadLauncher>();
-           if (launcher != null) headController = launcher.HeadController;
+           if (headController == null) headController = launcher.HeadController;
+           if (cameraRig == null) cameraRig = launcher.CameraRig;
        }
 
        // Fallback: respawn where the player started
@@ -71,6 +74,11 @@ public class RespawnManager : MonoBehaviour
        Quaternion rot = currentCheckpoint ? currentCheckpoint.respawnLocation.rotation : startRotation;
        Debug.unityLogger.Log($"Player Respawned {currentCheckpoint} pos : {pos} rot : {rot}");
        Teleport(pos, rot);
+
+       // Cut the camera to the new spot, looking the way the respawn point faces. Without
+       // this it would glide across the level and keep its old viewing direction.
+       if (cameraRig != null) cameraRig.SnapToTarget(rot.eulerAngles.y);
+
        health.Revive();
 
        respawning = false;
