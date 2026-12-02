@@ -44,6 +44,16 @@ public class RespawnManager : MonoBehaviour
    public void setCheckPoint(Checkpoint checkpoint)
    {
       if (checkpoint == null) return;
+
+      // Walking through the same checkpoint again (or respawning inside its trigger)
+      // changes nothing, so don't set it again or log it again.
+      if (checkpoint == currentCheckpoint) return;
+
+      // A dead body sliding into a trigger during the respawn delay shouldn't count.
+      if (health != null && health.IsDead) return;
+
+      // Rule: the LAST checkpoint touched wins, as long as its level is the same or higher.
+      // A lower level is ignored, so walking back to an older checkpoint doesn't move the respawn.
       if (currentCheckpoint == null ||checkpoint.CheckPointLevel >= currentCheckpoint.CheckPointLevel)
       {
           currentCheckpoint = checkpoint;
