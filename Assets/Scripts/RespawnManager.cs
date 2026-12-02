@@ -7,21 +7,39 @@ public class RespawnManager : MonoBehaviour
    [SerializeField] private Health health;
    [SerializeField] private PlayerMovement movement;
    [SerializeField] private float respawnDelay = 2f;
-   [Tooltip("Seconds after respawning in which the player takes no damage.")]
+   [Tooltip("Seconds of no damage, counted from when the fade-in has finished. 0 turns it off completely.")]
    [SerializeField, Min(0f)] private float invulnerableSeconds = 5f;
+
+   [Header("Fade")]
+   [Tooltip("Seconds to fade to the colour. Happens at the END of the Respawn Delay, so the teleport still comes Respawn Delay after death.")]
+   [SerializeField, Min(0f)] private float fadeOutDuration = 0.5f;
+   [Tooltip("Seconds to fade back in after the teleport. The player can already move during it.")]
+   [SerializeField, Min(0f)] private float fadeInDuration = 0.5f;
+   [SerializeField] private Color fadeColor = Color.black;
+   private ScreenFade screenFade;
    [Tooltip("Optional. Filled from the HeadLauncher on this GameObject if left empty.")]
    [SerializeField] private HeadController headController;
    [Tooltip("Optional. Filled from the HeadLauncher on this GameObject if left empty.")]
    [SerializeField] private ThirdPersonCamera cameraRig;
-   private bool respawning;
-   
-   
    private Vector3 startPosition;
    private Quaternion startRotation;
    private CharacterController characterController;
 
    void OnEnable()  => health.OnDied += RespawnPlayer;
-   void OnDisable() => health.OnDied -= RespawnPlayer;
+
+   void OnDisable()
+   {
+       health.OnDied -= RespawnPlayer;
+
+       // Disabling stops our coroutines; never leave the screen stuck half black.
+       if (screenFade != null) screenFade.Clear();
+   }
+
+   void OnDestroy()
+   {
+       // The overlay has its own root object, so it isn't destroyed with the player.
+       if (screenFade != null) Destroy(screenFade.gameObject);
+   }
    void Awake()
    {
        // Fill empty Inspector fields from this GameObject, so a missing assignment
@@ -38,6 +56,9 @@ public class RespawnManager : MonoBehaviour
            if (headController == null) headController = launcher.HeadController;
            if (cameraRig == null) cameraRig = launcher.CameraRig;
        }
+
+       // Built at runtime, so the fade needs no scene setup.
+       screenFade = ScreenFade.Create(fadeColor);
 
        // Fallback: respawn where the player started
        startPosition = transform.position;
@@ -67,15 +88,29 @@ public class RespawnManager : MonoBehaviour
    
    void RespawnPlayer()
    {
-       if (respawning) return;          // ignore duplicate death events
+       // OnDied fires only once per life (see Health.TakeDamage). A new death while a respawn
+       // is still running can only happen during the fade-in (with invulnerableSeconds = 0):
+       // start over instead of ignoring it, or the player would stay dead forever.
+       // The new fade-out continues from the current darkness, so nothing flickers.
+       // StopAllCoroutines (not StopCoroutine) also stops a fade nested inside the old
+       // routine, which would otherwise keep running and fight the new one.
+       // This script runs no other coroutines.
+       StopAllCoroutines();
        StartCoroutine(RespawnRoutine());
    }
 
    IEnumerator RespawnRoutine()
    {
-       respawning = true;
-       yield return new WaitForSeconds(respawnDelay);
-       
+       // The fade-out takes the last part of the delay, so the teleport still happens
+       // respawnDelay after death. A fade longer than the delay starts at the death itself.
+       float fadeOut = Mathf.Min(fadeOutDuration, respawnDelay);
+       yield return new WaitForSeconds(respawnDelay - fadeOut);
+
+       // Read again each time, so a colour changed in the Inspector during Play mode applies.
+       if (screenFade != null) screenFade.SetColor(fadeColor);
+       yield return Fade(1f, fadeOut);
+
+       // --- The screen is covered now: everything below is invisible to the player. ---
        movement.ResetMovement();
 
        // A thrown head would stay where it landed. Put it back on the neck BEFORE the
@@ -91,9 +126,31 @@ public class RespawnManager : MonoBehaviour
        // this it would glide across the level and keep its old viewing direction.
        if (cameraRig != null) cameraRig.SnapToTarget(rot.eulerAngles.y);
 
-       health.Revive(invulnerableSeconds);
+       // One more covered frame, so the reattached head, the snapped camera and the
+       // CharacterController have all settled before anything becomes visible.
+       yield return null;
 
-       respawning = false;
+       // Input comes back as the picture appears (Revive clears IsDead). The fade-in is added
+       // to the invulnerability, so the player gets the full time AFTER it can see again.
+       // 0 means off, so it isn't turned into "only during the fade-in".
+       float invulnerable = invulnerableSeconds > 0f ? invulnerableSeconds + fadeInDuration : 0f;
+       health.Revive(invulnerable);
+
+       yield return Fade(0f, fadeInDuration);
+   }
+
+   /// <summary>Fades the overlay, or just waits the same time if it is missing.</summary>
+   IEnumerator Fade(float targetAlpha, float duration)
+   {
+       if (screenFade != null)
+       {
+           yield return screenFade.FadeTo(targetAlpha, duration);
+       }
+       else if (duration > 0f)
+       {
+           // Keeps the timing the same: without an overlay the respawn simply has no fade.
+           yield return new WaitForSeconds(duration);
+       }
    }
 
    void Teleport(Vector3 pos, Quaternion rot)

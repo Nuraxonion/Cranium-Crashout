@@ -53,12 +53,16 @@ public class ScreenFade : MonoBehaviour
     /// <summary>Changes the colour, keeping the current alpha.</summary>
     public void SetColor(Color color)
     {
+        if (image == null) return;
         color.a = Alpha;
         image.color = color;
     }
 
     public void SetAlpha(float alpha)
     {
+        // Destroyed mid-fade (e.g. scene change): a running fade just stops having an effect.
+        if (image == null || canvas == null) return;
+
         Color color = image.color;
         color.a = Mathf.Clamp01(alpha);
         image.color = color;
