@@ -44,7 +44,7 @@ public class RespawnManager : MonoBehaviour
    public void setCheckPoint(Checkpoint checkpoint)
    {
       if (checkpoint == null) return;
-      if (currentCheckpoint == null ||checkpoint.checkPointLevel >= currentCheckpoint.checkPointLevel)
+      if (currentCheckpoint == null ||checkpoint.CheckPointLevel >= currentCheckpoint.CheckPointLevel)
       {
           currentCheckpoint = checkpoint;
           Debug.unityLogger.Log("Check Point Set!");
@@ -70,8 +70,8 @@ public class RespawnManager : MonoBehaviour
        // teleport: as a child of the body it then moves along with it.
        if (headController != null) headController.Reattach();
 
-       Vector3 pos = currentCheckpoint ? currentCheckpoint.respawnLocation.position : startPosition;
-       Quaternion rot = currentCheckpoint ? currentCheckpoint.respawnLocation.rotation : startRotation;
+       Vector3 pos = currentCheckpoint ? currentCheckpoint.RespawnLocation.position : startPosition;
+       Quaternion rot = currentCheckpoint ? currentCheckpoint.RespawnLocation.rotation : startRotation;
        Debug.unityLogger.Log($"Player Respawned {currentCheckpoint} pos : {pos} rot : {rot}");
        Teleport(pos, rot);
 
