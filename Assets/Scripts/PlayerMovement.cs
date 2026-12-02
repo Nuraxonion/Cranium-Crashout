@@ -307,6 +307,10 @@ private void CheckInput(Vector3 input, bool blockHeld)
     {
         _moveDirection = Vector3.zero;
         _knockback = Vector3.zero;
+
+        // A fresh life starts walking upright, not still sprinting or crouching from before.
+        _sprintToggled = false;
+        _crouchToggled = false;
     }
 
    
