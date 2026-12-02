@@ -12,10 +12,18 @@ public class RespawnManager : MonoBehaviour
    
    private Vector3 startPosition;
    private Quaternion startRotation;
+   private CharacterController characterController;
+
    void OnEnable()  => health.OnDied += RespawnPlayer;
    void OnDisable() => health.OnDied -= RespawnPlayer;
    void Awake()
    {
+       // Fill empty Inspector fields from this GameObject, so a missing assignment
+       // can't crash OnEnable (which runs right after Awake).
+       if (health == null) health = GetComponent<Health>();
+       if (movement == null) movement = GetComponent<PlayerMovement>();
+       characterController = GetComponent<CharacterController>();
+
        // Fallback: respawn where the player started
        startPosition = transform.position;
        startRotation = transform.rotation;
@@ -47,11 +55,21 @@ public class RespawnManager : MonoBehaviour
        Vector3 pos = currentCheckpoint ? currentCheckpoint.respawnLocation.position : startPosition;
        Quaternion rot = currentCheckpoint ? currentCheckpoint.respawnLocation.rotation : startRotation;
        Debug.unityLogger.Log($"Player Respawned {currentCheckpoint} pos : {pos} rot : {rot}");
-       transform.SetPositionAndRotation(pos, rot);
+       Teleport(pos, rot);
        health.Revive();
 
        respawning = false;
    }
-   
+
+   void Teleport(Vector3 pos, Quaternion rot)
+   {
+       // The CharacterController keeps its own copy of the position inside the physics engine.
+       // Auto Sync Transforms is off in this project, so its next Move() would put the player
+       // back where they died. Turning it off and on again makes it take the new position.
+       if (characterController != null) characterController.enabled = false;
+       transform.SetPositionAndRotation(pos, rot);
+       if (characterController != null) characterController.enabled = true;
+   }
+
    
 }
