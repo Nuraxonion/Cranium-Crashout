@@ -78,24 +78,6 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "ThrowForceUp",
-                    "type": "Button",
-                    "id": "26e1dfd0-366b-4bf8-aa8f-2c5ca8eecff3",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "ThrowForceDown",
-                    "type": "Button",
-                    "id": "8885dbb8-1282-465f-a595-21b5352c7480",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
                     "name": "RespawnHead",
                     "type": "Button",
                     "id": "2d6af0df-7e5a-48aa-a7f1-145bc0952ca8",
@@ -350,50 +332,6 @@
                     "processors": "",
                     "groups": "Gamepad",
                     "action": "AimHead",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "a09b75a1-446b-4524-a399-83109e7c4180",
-                    "path": "<Mouse>/scroll/up",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "ThrowForceUp",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "d47fbec4-d936-4aea-a683-d2e8fa6522eb",
-                    "path": "<Gamepad>/dpad/up",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Gamepad",
-                    "action": "ThrowForceUp",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "70dbc9c3-177f-4f56-ace9-f4df8f995979",
-                    "path": "<Mouse>/scroll/down",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "ThrowForceDown",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "151ac629-4d8b-44fa-a413-d69edca00ab9",
-                    "path": "<Gamepad>/dpad/down",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Gamepad",
-                    "action": "ThrowForceDown",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

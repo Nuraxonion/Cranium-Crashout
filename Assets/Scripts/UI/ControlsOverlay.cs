@@ -155,7 +155,6 @@ public class ControlsOverlay : MonoBehaviour
                 Entry("Attack", Label(GameInput.Attack, group), key),
                 Entry("Block", Label(GameInput.Block, group), key, hold: true),
                 ThrowEntry(group, key),
-                Entry("Throw force", Pair(Label(GameInput.ThrowForceUp, group), Label(GameInput.ThrowForceDown, group)), key),
                 Entry("Respawn head", Label(GameInput.RespawnHead, group), key),
             },
             new List<string>
@@ -205,13 +204,6 @@ public class ControlsOverlay : MonoBehaviour
             return null;
         }
         return $"{name}: {(hold ? "hold " : "")}<color={keyColorHex}><b>{keys}</b></color>";
-    }
-
-    private static string Pair(string a, string b)
-    {
-        if (a.Length == 0) return b;
-        if (b.Length == 0) return a;
-        return a + " / " + b;
     }
 
     /// <summary>The action's bindings for one control scheme, as the Input System names them.</summary>
