@@ -43,6 +43,8 @@ public class Health : MonoBehaviour
     private bool isBlocking = false;
     public void TakeDamage(DamageInfo info)
     {
+        // This guard is what makes OnDied fire only once per life: OnDeath sets IsDead,
+        // so every later hit stops here until Revive() clears it again.
         if (IsDead) return;
         
         if (isBlocking)
@@ -113,6 +115,8 @@ public class Health : MonoBehaviour
     public void Revive()
     {
         currentHealth = maxHealth;
+        // A block held at the moment of death would otherwise still count after the respawn.
+        isBlocking = false;
         OnHealthChanged?.Invoke(currentHealth, maxHealth);
         IsDead = false;
     }
