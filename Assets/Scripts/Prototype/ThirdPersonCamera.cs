@@ -149,6 +149,7 @@ public class ThirdPersonCamera : MonoBehaviour
 
     private float yaw;
     private float pitch = 15f;
+    private float startPitch; // the pitch at level start, reused after a respawn
     private Vector3 followVelocity;
 
     private Transform previousTarget;
@@ -164,6 +165,9 @@ public class ThirdPersonCamera : MonoBehaviour
     private float orbitDistance;         // after look-up dolly and floor clearance, smoothed
     private float orbitDistanceVelocity;
 
+    // Set by SnapToTarget: the next LateUpdate skips all smoothing once.
+    private bool snapNextFrame;
+
     private Camera cam;
     private readonly RaycastHit[] hits = new RaycastHit[8];
 
@@ -172,6 +176,9 @@ public class ThirdPersonCamera : MonoBehaviour
     /// floor clearance). Aiming uses this, so the camera never changes where a throw goes.
     /// </summary>
     public Quaternion AimRotation => Quaternion.Euler(pitch, yaw, 0f);
+
+    /// <summary>The up/down angle the camera started the level with (degrees, positive looks down).</summary>
+    public float StartPitch => startPitch;
 
     /// <summary>The hierarchy excluded from collision. Settable so the scene builder can wire it up.</summary>
     public Transform IgnoreRoot
@@ -207,6 +214,7 @@ public class ThirdPersonCamera : MonoBehaviour
         Vector3 euler = transform.eulerAngles;
         yaw = euler.y;
         pitch = Mathf.Clamp(NormalizePitch(euler.x), -ResolveLookUp(framing.maxLookUp), maxPitch);
+        startPitch = pitch;
 
         // No switch in progress yet: both ends of the blend are the starting framing.
         previousTarget = target;
@@ -253,17 +261,25 @@ public class ThirdPersonCamera : MonoBehaviour
 
         // Looking up: closer in, and never below Floor Clearance over the real floor. Smoothed.
         float wantedOrbit = FloorLimitedDistance(shoulderPivot, back, blended.distance * LookUpDollyScale());
-        orbitDistance = floorAdjustSmoothTime > 0f
+        orbitDistance = floorAdjustSmoothTime > 0f && !snapNextFrame
             ? Mathf.SmoothDamp(orbitDistance, wantedOrbit, ref orbitDistanceVelocity, floorAdjustSmoothTime)
             : wantedOrbit;
+
+        // After a snap the old collision distance belongs to another place. Infinity makes
+        // UpdateCollisionDistance take the new value at once instead of easing out to it.
+        if (snapNextFrame)
+        {
+            currentDistance = float.PositiveInfinity;
+        }
 
         // Pull in if there is geometry between the target and where the camera wants to be.
         UpdateCollisionDistance(shoulderPivot, back, orbitDistance);
         Vector3 desiredPosition = shoulderPivot + back * currentDistance;
 
-        Vector3 smoothed = followSmoothTime > 0f
+        Vector3 smoothed = followSmoothTime > 0f && !snapNextFrame
             ? Vector3.SmoothDamp(transform.position, desiredPosition, ref followVelocity, followSmoothTime)
             : desiredPosition;
+        snapNextFrame = false;
 
         transform.position = PullOutOfGeometry(shoulderPivot, smoothed);
 
@@ -493,6 +509,38 @@ public class ThirdPersonCamera : MonoBehaviour
         }
 
         return target != null && other.transform.IsChildOf(target);
+    }
+
+    /// <summary>
+    /// Cuts straight to the current target, looking along <paramref name="newYaw"/> (degrees
+    /// around the world Y axis), with no glide and no follow lag. For teleports such as a
+    /// respawn: smoothing would sweep the camera across the whole level to the new spot.
+    /// The pitch is kept. Takes effect in this frame's LateUpdate.
+    /// </summary>
+    public void SnapToTarget(float newYaw)
+    {
+        yaw = newYaw;
+
+        // End any target switch in progress: both ends of the blend become the current target.
+        previousTarget = target;
+        previousFraming = Resolved(framing);
+        switchBlend = 1f;
+
+        // Forget the old speeds, or SmoothDamp would carry them into the next frames.
+        followVelocity = Vector3.zero;
+        orbitDistanceVelocity = 0f;
+
+        snapNextFrame = true;
+    }
+
+    /// <summary>
+    /// Like <see cref="SnapToTarget(float)"/>, but also sets the up/down angle
+    /// (degrees, positive looks down), clamped to the current look limits.
+    /// </summary>
+    public void SnapToTarget(float newYaw, float newPitch)
+    {
+        pitch = Mathf.Clamp(newPitch, -ResolveLookUp(framing.maxLookUp), maxPitch);
+        SnapToTarget(newYaw);
     }
 
     /// <summary>
