@@ -82,7 +82,11 @@ public class PlayerMovement : MonoBehaviour
     void Update()
     {
         
-        Vector3 input = ReadMoveInput();
+        // Dead: ignore all input until the RespawnManager revives us. Update keeps running
+        // (instead of disabling this script) so gravity still pulls the body to the ground.
+        bool isDead = _health != null && _health.IsDead;
+
+        Vector3 input = isDead ? Vector3.zero : ReadMoveInput();
         bool isMoving = input.magnitude > moveDeadzone;
         if (!isMoving) input = Vector3.zero;
 
@@ -91,9 +95,9 @@ public class PlayerMovement : MonoBehaviour
             worldDirection = Quaternion.Euler(0f, _camera.transform.eulerAngles.y, 0f) * input;
 
         // Read once, used for both the block itself (CheckInput) and the facing (ApplyRotation).
-        bool blockHeld = _health != null && GameInput.Block.IsPressed();
+        bool blockHeld = _health != null && !isDead && GameInput.Block.IsPressed();
 
-        ApplyRotation(worldDirection, isMoving, blockHeld);
+        if (!isDead) ApplyRotation(worldDirection, isMoving, blockHeld);
         UpdateGamepadToggles(isMoving);
         CheckInput(worldDirection,blockHeld);
         
@@ -108,10 +112,12 @@ private void CheckInput(Vector3 input, bool blockHeld)
 
         // Keyboard keys are held; with the gamepad toggles on, gamepad presses only flip the toggles.
         bool isRunning = IsHeld(GameInput.Sprint) || _sprintToggled;
-        bool isCrouching = (IsHeld(GameInput.Crouch) || _crouchToggled) && _canMove;
+        // A dead player can't move, crouch or jump; gravity below still applies.
+        bool canMove = _canMove && !(_health != null && _health.IsDead);
+        bool isCrouching = (IsHeld(GameInput.Crouch) || _crouchToggled) && canMove;
 
         // The speed fields are never overwritten, so Inspector values (also changed in Play mode) always apply.
-        float speed = !_canMove ? 0f
+        float speed = !canMove ? 0f
             : isCrouching ? crouchSpeed
             : isRunning ? runSpeed
             : walkSpeed;
@@ -128,7 +134,7 @@ private void CheckInput(Vector3 input, bool blockHeld)
 
         // Coyote time: a jump still counts shortly after walking off a ledge. Clearing
         // lastGroundedTime on the jump is what stops a second jump in the air.
-        if (GameInput.Jump.IsPressed() && _canMove && canJump())
+        if (GameInput.Jump.IsPressed() && canMove && canJump())
         {
             _moveDirection.y = jumpPower;
             lastGroundedTime = float.NegativeInfinity;

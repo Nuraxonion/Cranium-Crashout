@@ -84,6 +84,7 @@ public class HeadLauncher : MonoBehaviour
     private Quaternion headRestLocalRotation = Quaternion.identity;
     private Vector3 headGlideFromLocal;
     private Quaternion headGlideFromRotation = Quaternion.identity;
+    private Health health; // optional: a dead player can't aim or throw
     private float headGlideStartTime;
 
     /// <summary>The head this launcher throws. Settable so the scene builder can wire it up.</summary>
@@ -138,6 +139,8 @@ public class HeadLauncher : MonoBehaviour
 
     private void Awake()
     {
+        health = GetComponent<Health>();
+
         if (Head != null)
         {
             // The head's pose on the neck, restored when an aim is cancelled.
@@ -158,6 +161,14 @@ public class HeadLauncher : MonoBehaviour
     private void Update()
     {
         if (headController == null)
+        {
+            SetAiming(false);
+            return;
+        }
+
+        // Dead: end any aim (head back on the neck, camera back on the body) and ignore
+        // aim, throw and respawn-head input until the RespawnManager revives the player.
+        if (health != null && health.IsDead)
         {
             SetAiming(false);
             return;
