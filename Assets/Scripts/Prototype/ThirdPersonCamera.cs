@@ -149,6 +149,7 @@ public class ThirdPersonCamera : MonoBehaviour
 
     private float yaw;
     private float pitch = 15f;
+    private float startPitch; // the pitch at level start, reused after a respawn
     private Vector3 followVelocity;
 
     private Transform previousTarget;
@@ -175,6 +176,9 @@ public class ThirdPersonCamera : MonoBehaviour
     /// floor clearance). Aiming uses this, so the camera never changes where a throw goes.
     /// </summary>
     public Quaternion AimRotation => Quaternion.Euler(pitch, yaw, 0f);
+
+    /// <summary>The up/down angle the camera started the level with (degrees, positive looks down).</summary>
+    public float StartPitch => startPitch;
 
     /// <summary>The hierarchy excluded from collision. Settable so the scene builder can wire it up.</summary>
     public Transform IgnoreRoot
@@ -210,6 +214,7 @@ public class ThirdPersonCamera : MonoBehaviour
         Vector3 euler = transform.eulerAngles;
         yaw = euler.y;
         pitch = Mathf.Clamp(NormalizePitch(euler.x), -ResolveLookUp(framing.maxLookUp), maxPitch);
+        startPitch = pitch;
 
         // No switch in progress yet: both ends of the blend are the starting framing.
         previousTarget = target;
@@ -526,6 +531,16 @@ public class ThirdPersonCamera : MonoBehaviour
         orbitDistanceVelocity = 0f;
 
         snapNextFrame = true;
+    }
+
+    /// <summary>
+    /// Like <see cref="SnapToTarget(float)"/>, but also sets the up/down angle
+    /// (degrees, positive looks down), clamped to the current look limits.
+    /// </summary>
+    public void SnapToTarget(float newYaw, float newPitch)
+    {
+        pitch = Mathf.Clamp(newPitch, -ResolveLookUp(framing.maxLookUp), maxPitch);
+        SnapToTarget(newYaw);
     }
 
     /// <summary>

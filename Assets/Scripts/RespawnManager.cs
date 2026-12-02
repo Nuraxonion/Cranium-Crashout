@@ -124,7 +124,9 @@ public class RespawnManager : MonoBehaviour
 
        // Cut the camera to the new spot, looking the way the respawn point faces. Without
        // this it would glide across the level and keep its old viewing direction.
-       if (cameraRig != null) cameraRig.SnapToTarget(rot.eulerAngles.y);
+       // The up/down angle goes back to the level start, so the player doesn't come back
+       // staring at the floor or the ceiling. The screen is covered, so the reset is invisible.
+       if (cameraRig != null) cameraRig.SnapToTarget(rot.eulerAngles.y, cameraRig.StartPitch);
 
        // One more covered frame, so the reattached head, the snapped camera and the
        // CharacterController have all settled before anything becomes visible.
