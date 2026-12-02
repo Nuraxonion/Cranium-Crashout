@@ -7,6 +7,8 @@ public class RespawnManager : MonoBehaviour
    [SerializeField] private Health health;
    [SerializeField] private PlayerMovement movement;
    [SerializeField] private float respawnDelay = 2f;
+   [Tooltip("Optional. Filled from the HeadLauncher on this GameObject if left empty.")]
+   [SerializeField] private HeadController headController;
    private bool respawning;
    
    
@@ -23,6 +25,14 @@ public class RespawnManager : MonoBehaviour
        if (health == null) health = GetComponent<Health>();
        if (movement == null) movement = GetComponent<PlayerMovement>();
        characterController = GetComponent<CharacterController>();
+
+       // The head is no child of the body while it is thrown, so ask the launcher for it.
+       // HeadLauncher holds the same reference the throw uses.
+       if (headController == null)
+       {
+           HeadLauncher launcher = GetComponent<HeadLauncher>();
+           if (launcher != null) headController = launcher.HeadController;
+       }
 
        // Fallback: respawn where the player started
        startPosition = transform.position;
@@ -52,6 +62,11 @@ public class RespawnManager : MonoBehaviour
        yield return new WaitForSeconds(respawnDelay);
        
        movement.ResetMovement();
+
+       // A thrown head would stay where it landed. Put it back on the neck BEFORE the
+       // teleport: as a child of the body it then moves along with it.
+       if (headController != null) headController.Reattach();
+
        Vector3 pos = currentCheckpoint ? currentCheckpoint.respawnLocation.position : startPosition;
        Quaternion rot = currentCheckpoint ? currentCheckpoint.respawnLocation.rotation : startRotation;
        Debug.unityLogger.Log($"Player Respawned {currentCheckpoint} pos : {pos} rot : {rot}");
