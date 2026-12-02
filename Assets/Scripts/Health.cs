@@ -19,6 +19,11 @@ public class Health : MonoBehaviour
     public float MaxHealth => maxHealth;
     public float CurrentHealth => currentHealth;
     public bool IsDead { get; private set; }
+
+    // Time.time until which no damage is taken (set by Revive). It's a point in time,
+    // not a countdown, so it runs out on its own and can't get stuck on.
+    private float invulnerableUntil = float.NegativeInfinity;
+    public bool IsInvulnerable => Time.time < invulnerableUntil;
     public bool IsBlocking => isBlocking;
     /// <summary>Full width of the front cone (degrees) in which hits are blocked.</summary>
     public float BlockConeAngle => coneAngle;
@@ -46,7 +51,11 @@ public class Health : MonoBehaviour
         // This guard is what makes OnDied fire only once per life: OnDeath sets IsDead,
         // so every later hit stops here until Revive() clears it again.
         if (IsDead) return;
-        
+
+        // Every damage source (enemy swords, DamageBox, player attacks) goes through here,
+        // so this one check covers them all.
+        if (IsInvulnerable) return;
+
         if (isBlocking)
         {
             if (IsInFrontCone(info.sourcePosition, threshold))
@@ -68,6 +77,9 @@ public class Health : MonoBehaviour
     void OnDeath()
     {
         IsDead = true;
+
+        // A death always ends invulnerability, so it can never carry over into the next life.
+        invulnerableUntil = float.NegativeInfinity;
 
         if (CompareTag("Player"))
         {
@@ -112,8 +124,15 @@ public class Health : MonoBehaviour
         if (animator != null) animator.SetTrigger("Hit");
         OnDamaged?.Invoke(info);
     }
-    public void Revive()
+    /// <summary>
+    /// Full HP again. For <paramref name="invulnerableSeconds"/> afterwards no damage is taken,
+    /// so enemies waiting near the respawn point can't kill the player straight away.
+    /// </summary>
+    public void Revive(float invulnerableSeconds = 0f)
     {
+        // Assigned, not added: reviving again replaces the old window instead of stacking it.
+        invulnerableUntil = Time.time + Mathf.Max(0f, invulnerableSeconds);
+
         currentHealth = maxHealth;
         // A block held at the moment of death would otherwise still count after the respawn.
         isBlocking = false;

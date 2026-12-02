@@ -7,6 +7,8 @@ public class RespawnManager : MonoBehaviour
    [SerializeField] private Health health;
    [SerializeField] private PlayerMovement movement;
    [SerializeField] private float respawnDelay = 2f;
+   [Tooltip("Seconds after respawning in which the player takes no damage.")]
+   [SerializeField, Min(0f)] private float invulnerableSeconds = 5f;
    [Tooltip("Optional. Filled from the HeadLauncher on this GameObject if left empty.")]
    [SerializeField] private HeadController headController;
    [Tooltip("Optional. Filled from the HeadLauncher on this GameObject if left empty.")]
@@ -89,7 +91,7 @@ public class RespawnManager : MonoBehaviour
        // this it would glide across the level and keep its old viewing direction.
        if (cameraRig != null) cameraRig.SnapToTarget(rot.eulerAngles.y);
 
-       health.Revive();
+       health.Revive(invulnerableSeconds);
 
        respawning = false;
    }
