@@ -31,6 +31,7 @@ public static class MenuPrefabBuilder
     const float RowHeight = 64f;
     const float RowSpacing = 10f;
     const float ContentWidth = 1100f;
+    const float PagesHeight = 570f;
     const float LabelSize = 34f;
     const float ValueSize = 30f;
 
@@ -142,9 +143,10 @@ public static class MenuPrefabBuilder
 
         // Pages
         RectTransform pages = CreateUI("Pages", root.transform);
-        Place(pages, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -310f), new Vector2(ContentWidth, 520f));
+        Place(pages, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -310f), new Vector2(ContentWidth, PagesHeight));
 
         var tabs = new List<SettingsTab>();
+        tabs.Add(BuildControlsTab(pages));
         tabs.Add(BuildVideoTab(pages));
         tabs.Add(BuildAudioTab(pages));
         tabs.Add(BuildAccessibilityTab(pages));
@@ -181,6 +183,127 @@ public static class MenuPrefabBuilder
 
     // ------------------------------------------------------------------ Tabs
 
+    static SettingsTab BuildControlsTab(Transform pages)
+    {
+        RectTransform page = CreatePage(pages, "ControlsTab");
+        SliderRow mouse = CreateSliderRow(page, "MouseSensitivity", "Mouse sensitivity");
+        SliderRow stick = CreateSliderRow(page, "StickSensitivity", "Controller sensitivity");
+        OptionRow invert = CreateOptionRow(page, "InvertY", "Invert camera Y");
+        BindingListView list = CreateBindingList(page, 3);
+
+        var tab = page.gameObject.AddComponent<ControlsSettingsTab>();
+        SetupTab(tab, SettingsCategory.Controls, "Controls", mouse.GetComponent<Selectable>(), invert.GetComponent<Selectable>());
+        SetRef(tab, "mouseSensitivity", mouse);
+        SetRef(tab, "stickSensitivity", stick);
+        SetRef(tab, "invertY", invert);
+        SetRef(tab, "bindingList", list);
+        return tab;
+    }
+
+    const float BindingRowHeight = 44f;
+    const float BindingTextSize = 26f;
+    const float KeyboardColumnX = 500f;
+    const float GamepadColumnX = 840f;
+
+    // Column header + scroll view filling the rest of the page. Rows are generated at runtime
+    // from a hidden template row.
+    static BindingListView CreateBindingList(RectTransform page, int rowsAbove)
+    {
+        const float HeaderHeight = 36f;
+        float used = rowsAbove * RowHeight + rowsAbove * RowSpacing + HeaderHeight + RowSpacing;
+
+        RectTransform header = CreateUI("ListHeader", page);
+        header.gameObject.AddComponent<LayoutElement>().preferredHeight = HeaderHeight;
+        CreateColumnText(header, "Action", "Action", 56f, 420f, 22f, MutedColor);
+        CreateColumnText(header, "Keyboard", "Keyboard & Mouse", KeyboardColumnX, 320f, 22f, MutedColor);
+        CreateColumnText(header, "Gamepad", "Controller", GamepadColumnX, 260f, 22f, MutedColor);
+
+        // Scroll view
+        RectTransform scroll = CreateUI("BindingList", page);
+        var element = scroll.gameObject.AddComponent<LayoutElement>();
+        element.preferredHeight = PagesHeight - used;
+        var scrollRect = scroll.gameObject.AddComponent<ScrollRect>();
+        scrollRect.horizontal = false;
+        scrollRect.vertical = true;
+        scrollRect.movementType = ScrollRect.MovementType.Clamped;
+        scrollRect.inertia = false;
+        scrollRect.scrollSensitivity = 30f;
+
+        RectTransform viewport = CreateUI("Viewport", scroll);
+        Stretch(viewport);
+        viewport.gameObject.AddComponent<RectMask2D>();
+        // Invisible hit area so the mouse wheel scrolls anywhere over the list.
+        viewport.gameObject.AddComponent<Image>().color = Invisible;
+
+        RectTransform content = CreateUI("Content", viewport);
+        content.anchorMin = new Vector2(0f, 1f);
+        content.anchorMax = new Vector2(1f, 1f);
+        content.pivot = new Vector2(0.5f, 1f);
+        content.anchoredPosition = Vector2.zero;
+        content.sizeDelta = Vector2.zero;
+        var layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
+        layout.spacing = 4f;
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+        content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        scrollRect.viewport = viewport;
+        scrollRect.content = content;
+
+        // Hidden template row: Selectable (future rebind button) with the menu look.
+        RectTransform row = CreateUI("RowTemplate", content);
+        row.gameObject.AddComponent<LayoutElement>().preferredHeight = BindingRowHeight;
+        row.gameObject.AddComponent<Image>().color = Invisible;
+
+        Image skull = CreateUI("Skull", row).gameObject.AddComponent<Image>();
+        skull.sprite = knobSprite;
+        skull.color = AmberColor;
+        skull.raycastTarget = false;
+        Place(skull.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(26f, 26f));
+
+        TextMeshProUGUI action = CreateColumnText(row, "Action", "Action", 56f, 420f, BindingTextSize, TextColor);
+        TextMeshProUGUI keyboard = CreateColumnText(row, "Keyboard", "-", KeyboardColumnX, 320f, BindingTextSize, AmberColor);
+        TextMeshProUGUI gamepad = CreateColumnText(row, "Gamepad", "-", GamepadColumnX, 260f, BindingTextSize, AmberColor);
+
+        var selectable = row.gameObject.AddComponent<Selectable>();
+        selectable.transition = Selectable.Transition.None;
+        selectable.navigation = new Navigation { mode = Navigation.Mode.Vertical };
+        MenuButton look = row.gameObject.AddComponent<MenuButton>();
+        SetRef(look, "label", action);
+        SetRef(look, "skull", skull);
+
+        BindingRow bindingRow = row.gameObject.AddComponent<BindingRow>();
+        SetRef(bindingRow, "actionText", action);
+        SetRef(bindingRow, "keyboardText", keyboard);
+        SetRef(bindingRow, "gamepadText", gamepad);
+        row.gameObject.SetActive(false);
+
+        BindingListView list = scroll.gameObject.AddComponent<BindingListView>();
+        SetRef(list, "scrollRect", scrollRect);
+        SetRef(list, "rowTemplate", bindingRow);
+        return list;
+    }
+
+    // Left-aligned text in a fixed column; shrinks long key lists instead of overlapping.
+    static TextMeshProUGUI CreateColumnText(Transform parent, string name, string text, float x, float width, float size, Color color)
+    {
+        TextMeshProUGUI tmp = CreateText(name, parent, text, size, color, TextAlignmentOptions.Left);
+        tmp.enableAutoSizing = true;
+        tmp.fontSizeMax = size;
+        tmp.fontSizeMin = 16f;
+        tmp.overflowMode = TextOverflowModes.Ellipsis;
+        RectTransform rect = tmp.rectTransform;
+        rect.anchorMin = new Vector2(0f, 0f);
+        rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0f, 0.5f);
+        rect.anchoredPosition = new Vector2(x, 0f);
+        rect.sizeDelta = new Vector2(width, 0f);
+        return tmp;
+    }
+
     static SettingsTab BuildVideoTab(Transform pages)
     {
         RectTransform page = CreatePage(pages, "VideoTab");
@@ -191,7 +314,7 @@ public static class MenuPrefabBuilder
         CreateGammaPreview(page, 4);
 
         var tab = page.gameObject.AddComponent<VideoSettingsTab>();
-        SetupTab(tab, SettingsCategory.Video, "Video", displayMode.GetComponent<Selectable>());
+        SetupTab(tab, SettingsCategory.Video, "Video", displayMode.GetComponent<Selectable>(), gamma.GetComponent<Selectable>());
         SetRef(tab, "displayMode", displayMode);
         SetRef(tab, "resolution", resolution);
         SetRef(tab, "vSync", vSync);
@@ -230,7 +353,7 @@ public static class MenuPrefabBuilder
         SliderRow effects = CreateSliderRow(page, "EffectsVolume", "Effects");
 
         var tab = page.gameObject.AddComponent<AudioSettingsTab>();
-        SetupTab(tab, SettingsCategory.Audio, "Audio", master.GetComponent<Selectable>());
+        SetupTab(tab, SettingsCategory.Audio, "Audio", master.GetComponent<Selectable>(), effects.GetComponent<Selectable>());
         SetRef(tab, "master", master);
         SetRef(tab, "music", music);
         SetRef(tab, "effects", effects);
@@ -246,7 +369,7 @@ public static class MenuPrefabBuilder
         OptionRow speaker = CreateOptionRow(page, "SpeakerName", "Speaker names");
 
         var tab = page.gameObject.AddComponent<AccessibilitySettingsTab>();
-        SetupTab(tab, SettingsCategory.Accessibility, "Accessibility", subtitles.GetComponent<Selectable>());
+        SetupTab(tab, SettingsCategory.Accessibility, "Accessibility", subtitles.GetComponent<Selectable>(), speaker.GetComponent<Selectable>());
         SetRef(tab, "subtitles", subtitles);
         SetRef(tab, "subtitleSize", size);
         SetRef(tab, "subtitleBackground", background);
@@ -268,12 +391,13 @@ public static class MenuPrefabBuilder
         return page;
     }
 
-    static void SetupTab(SettingsTab tab, SettingsCategory category, string title, Selectable first)
+    static void SetupTab(SettingsTab tab, SettingsCategory category, string title, Selectable first, Selectable last)
     {
         var so = new SerializedObject(tab);
         so.FindProperty("category").enumValueIndex = (int)category;
         so.FindProperty("title").stringValue = title;
         so.FindProperty("firstSelected").objectReferenceValue = first;
+        so.FindProperty("lastSelected").objectReferenceValue = last;
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 
@@ -388,7 +512,7 @@ public static class MenuPrefabBuilder
     {
         RectTransform rect = CreateUI("Tab" + title.Replace(" ", ""), tabBar);
         var element = rect.gameObject.AddComponent<LayoutElement>();
-        element.preferredWidth = 260f;
+        element.preferredWidth = 250f;
         element.preferredHeight = 60f;
 
         Image hitArea = rect.gameObject.AddComponent<Image>();

@@ -120,6 +120,7 @@ public class SettingsPanel : MonoBehaviour
         }
 
         SettingsTab tab = tabs[current];
+        LinkBottomButtons(tab != null ? tab.BottomSelectable : null);
         if (tab != null)
         {
             // The navigator selects this when the panel opens or when Back returns to it.
@@ -128,6 +129,35 @@ public class SettingsPanel : MonoBehaviour
             {
                 UISelection.Select(tab.FirstSelected.gameObject);
             }
+        }
+    }
+
+    /// <summary>The "Reset tab" button, e.g. as the "down" target of a tab's last row.</summary>
+    public Selectable ResetButton => resetButton;
+
+    /// <summary>
+    /// Fixed links for Reset/Back: left/right to each other, up to the tab's lowest row.
+    /// Explicit because a scrolled list's hidden rows could otherwise be picked by position.
+    /// </summary>
+    private void LinkBottomButtons(Selectable up)
+    {
+        if (resetButton != null)
+        {
+            resetButton.navigation = new Navigation
+            {
+                mode = Navigation.Mode.Explicit,
+                selectOnUp = up,
+                selectOnRight = backButton,
+            };
+        }
+        if (backButton != null)
+        {
+            backButton.navigation = new Navigation
+            {
+                mode = Navigation.Mode.Explicit,
+                selectOnUp = up,
+                selectOnLeft = resetButton,
+            };
         }
     }
 

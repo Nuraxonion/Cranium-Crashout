@@ -13,12 +13,17 @@ public abstract class SettingsTab : MonoBehaviour
     [SerializeField] private string title = "Tab";
     [Tooltip("Row selected when the tab opens.")]
     [SerializeField] private Selectable firstSelected;
+    [Tooltip("Lowest row. \"Up\" from the Reset/Back buttons goes here.")]
+    [SerializeField] private Selectable lastSelected;
 
     private bool bound;
 
     public SettingsCategory Category => category;
     public string Title => title;
     public Selectable FirstSelected => firstSelected;
+
+    /// <summary>The lowest row (the Reset/Back buttons' "up" target).</summary>
+    public virtual Selectable BottomSelectable => lastSelected;
 
     protected virtual void OnEnable()
     {

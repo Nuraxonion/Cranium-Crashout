@@ -25,7 +25,8 @@ public class SliderRow : MonoBehaviour
     /// <summary>Formats 0–1 as a percentage.</summary>
     public static string Percent(float value) => Mathf.RoundToInt(value * 100f) + "%";
 
-    public void Bind(Func<float> get, Action<float> set, float min = 0f, float max = 1f, Func<float, string> formatValue = null)
+    /// <param name="wholeNumbers">Whole steps of 1 (keys/stick move by 1) instead of 10% of the range.</param>
+    public void Bind(Func<float> get, Action<float> set, float min = 0f, float max = 1f, Func<float, string> formatValue = null, bool wholeNumbers = false)
     {
         if (slider == null)
         {
@@ -35,6 +36,7 @@ public class SliderRow : MonoBehaviour
         getter = get;
         setter = set;
         format = formatValue ?? Percent;
+        slider.wholeNumbers = wholeNumbers;
         slider.minValue = min;
         slider.maxValue = max;
         Refresh();
