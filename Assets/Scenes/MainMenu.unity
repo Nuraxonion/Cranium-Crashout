@@ -1104,7 +1104,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 430}
+  m_AnchoredPosition: {x: 0, y: 470}
   m_SizeDelta: {x: 1000, y: 282}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &899248577
@@ -1688,7 +1688,7 @@ MonoBehaviour:
   footer: {fileID: 1303596075}
   rowContainer: {fileID: 463992051}
   rowPrefab: {fileID: 6436460442537991711, guid: 4b7f2803d8619844e8324bf3d008ff0f, type: 3}
-  sectionHeadingPrefab: {fileID: 0}
+  sectionHeadingPrefab: {fileID: 243523295864118532, guid: 00c4cb254912c8944b10df37637516a7, type: 3}
 --- !u!114 &1114902453
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2127,7 +2127,7 @@ MonoBehaviour:
   m_MinWidth: -1
   m_MinHeight: -1
   m_PreferredWidth: -1
-  m_PreferredHeight: 110
+  m_PreferredHeight: 100
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1

@@ -32,4 +32,10 @@ MonoBehaviour:
       name: Pantelis Charalambous
     - role: Programmer
       name: Alen Rysbek
+  - heading: Supervised by
+    entries:
+    - role: Professor
+      name: Heiko Ihde
+    - role: Professor
+      name: Sylvius Laak
   footer: A 3rd-semester project at Mediadesign Hochschule Berlin

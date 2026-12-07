@@ -52,6 +52,15 @@ public class CreditsData : ScriptableObject
                 new Entry("Programmer", "Alen Rysbek"),
             },
         },
+        new Section
+        {
+            heading = "Supervised by",
+            entries = new List<Entry>
+            {
+                new Entry("Professor", "Heiko Ihde"),
+                new Entry("Professor", "Sylvius Laak"),
+            },
+        },
     };
 
     [Tooltip("Small line at the bottom of the credits.")]
