@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 ///   they are off and the ToggleDebug action (F3 / R3) does nothing.
 /// - In the Sandbox they start on, and ToggleDebug switches them. Handled here, once per
 ///   frame, so several debug components can't toggle twice.
-/// - Never drawn while the screen is covered by the loading screen (<see cref="Suppressed"/>).
+/// - Never drawn while the loading screen or the pause menu is up (<see cref="Suppressed"/>).
 ///
 /// Debug components ask <see cref="Visible"/> every frame; nothing needs to be set up.
 /// </summary>
@@ -31,16 +31,16 @@ public static class DebugVisuals
     }
 
     /// <summary>
-    /// True while on-screen world overlays must be hidden: during scene loading.
+    /// True while on-screen world overlays must be hidden: during scene loading and while paused.
     /// Applies to gameplay overlays drawn with OnGUI too (e.g. the enemy "!" alert),
-    /// since OnGUI would otherwise draw over the loading screen.
+    /// since OnGUI would otherwise draw over the loading screen and the pause menu.
     /// </summary>
     public static bool Suppressed
     {
         get
         {
             SceneLoader loader = SceneLoader.Instance;
-            return loader != null && loader.IsLoading;
+            return (loader != null && loader.IsLoading) || PauseController.IsPausedNow;
         }
     }
 

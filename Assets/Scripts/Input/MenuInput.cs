@@ -11,7 +11,10 @@ public static class MenuInput
     const string MapName = "UI";
 
     static bool initialized;
-    static InputAction tabPrevious, tabNext;
+    static InputAction tabPrevious, tabNext, closePause;
+
+    /// <summary>Start: closes the whole pause menu from any depth and resumes.</summary>
+    public static InputAction ClosePause => Get(ref closePause);
 
     /// <summary>Previous settings tab: LB / Q.</summary>
     public static InputAction TabPrevious => Get(ref tabPrevious);
@@ -40,6 +43,7 @@ public static class MenuInput
 
         tabPrevious = Find(map, "TabPrevious");
         tabNext = Find(map, "TabNext");
+        closePause = Find(map, "ClosePause");
 
         // The UI input module enables only the actions it uses; enable the whole map.
         map?.Enable();
@@ -65,6 +69,6 @@ public static class MenuInput
     private static void ResetStatics()
     {
         initialized = false;
-        tabPrevious = tabNext = null;
+        tabPrevious = tabNext = closePause = null;
     }
 }

@@ -32,6 +32,12 @@ public class SceneLoader : MonoBehaviour
     /// <summary>Raised once the new scene is active and the loading screen has faded out.</summary>
     public event Action<string> LoadFinished;
 
+    /// <summary>
+    /// The old scene is hidden (loading screen fully shown, or immediately without one) and
+    /// timeScale is back to 1; the new scene starts loading next. The pause menu closes here.
+    /// </summary>
+    public event Action<string> ScreenCovered;
+
     /// <summary>Name of the currently active scene.</summary>
     public static string ActiveSceneName => SceneManager.GetActiveScene().name;
 
@@ -91,6 +97,7 @@ public class SceneLoader : MonoBehaviour
 
         // Only now, with the old scene covered, so a paused scene doesn't visibly unfreeze.
         Time.timeScale = 1f;
+        ScreenCovered?.Invoke(sceneName);
 
         float shownSince = Time.unscaledTime;
         AsyncOperation operation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);

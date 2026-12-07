@@ -44,17 +44,45 @@ public static class MenuPrefabBuilder
     [MenuItem("Tools/Cranium Crashout/Build Settings Panel")]
     static void Build()
     {
+        GameObject menuButtonPrefab = LoadShared();
+        if (menuButtonPrefab == null)
+        {
+            return;
+        }
+        BuildPrefab(PrefabPath, "SettingsPanel", root => BuildInto(root, menuButtonPrefab));
+    }
+
+    [MenuItem("Tools/Cranium Crashout/Build Pause Menu")]
+    static void BuildPauseMenu()
+    {
+        GameObject menuButtonPrefab = LoadShared();
+        if (menuButtonPrefab == null)
+        {
+            return;
+        }
+        GameObject settingsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+        if (settingsPrefab == null)
+        {
+            Debug.LogError(LogPrefix + "Run Build Settings Panel first (" + PrefabPath + " is missing).");
+            return;
+        }
+        BuildPrefab(PauseMenuPath, "PauseMenu", root => BuildPauseMenuInto(root, menuButtonPrefab, settingsPrefab));
+    }
+
+    /// <summary>Loads what every builder needs. Returns the MenuButton prefab, or null on error.</summary>
+    static GameObject LoadShared()
+    {
         if (EditorApplication.isPlayingOrWillChangePlaymode)
         {
             Debug.LogError(LogPrefix + "Exit Play mode first.");
-            return;
+            return null;
         }
 
         GameObject menuButtonPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(MenuButtonPath);
         if (menuButtonPrefab == null)
         {
             Debug.LogError(LogPrefix + "MenuButton prefab not found at " + MenuButtonPath);
-            return;
+            return null;
         }
         titleFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TitleFontPath);
         if (titleFont == null)
@@ -62,33 +90,41 @@ public static class MenuPrefabBuilder
             Debug.LogWarning(LogPrefix + "Title font not found at " + TitleFontPath + "; using the TMP default.");
         }
         knobSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+        return menuButtonPrefab;
+    }
 
-        bool exists = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) != null;
+    /// <summary>
+    /// Creates the prefab, or opens the existing one and rebuilds it (root and its components
+    /// kept), then saves. Never touches an open scene.
+    /// </summary>
+    static void BuildPrefab(string path, string rootName, System.Action<GameObject> build)
+    {
+        bool exists = AssetDatabase.LoadAssetAtPath<GameObject>(path) != null;
         Scene previewScene = default;
         GameObject root;
         if (exists)
         {
-            root = PrefabUtility.LoadPrefabContents(PrefabPath);
+            root = PrefabUtility.LoadPrefabContents(path);
         }
         else
         {
             // Built in a preview scene so no open scene is touched.
             previewScene = EditorSceneManager.NewPreviewScene();
-            root = new GameObject("SettingsPanel", typeof(RectTransform));
+            root = new GameObject(rootName, typeof(RectTransform));
             SceneManager.MoveGameObjectToScene(root, previewScene);
         }
 
         try
         {
-            BuildInto(root, menuButtonPrefab);
-            PrefabUtility.SaveAsPrefabAsset(root, PrefabPath, out bool saved);
+            build(root);
+            PrefabUtility.SaveAsPrefabAsset(root, path, out bool saved);
             if (saved)
             {
-                Debug.Log(LogPrefix + (exists ? "Rebuilt " : "Created ") + PrefabPath);
+                Debug.Log(LogPrefix + (exists ? "Rebuilt " : "Created ") + path);
             }
             else
             {
-                Debug.LogError(LogPrefix + "Saving " + PrefabPath + " failed.");
+                Debug.LogError(LogPrefix + "Saving " + path + " failed.");
             }
         }
         finally
@@ -103,6 +139,177 @@ public static class MenuPrefabBuilder
                 EditorSceneManager.ClosePreviewScene(previewScene);
             }
         }
+    }
+
+    static void ClearChildren(GameObject root)
+    {
+        for (int i = root.transform.childCount - 1; i >= 0; i--)
+        {
+            Object.DestroyImmediate(root.transform.GetChild(i).gameObject);
+        }
+    }
+
+    // ------------------------------------------------------------------ Pause menu
+
+    const string PauseMenuPath = PrefabFolder + "/PauseMenu.prefab";
+    const int PauseCanvasSortOrder = 50; // above the HUD, below the loading screen (100)
+    // Linear color space blends UI in linear light: alpha 0.93 looks like ~70% darker on screen
+    // (0.7 only looked ~40% darker).
+    static readonly Color DimColor = new Color(0f, 0f, 0f, 0.93f);
+    static readonly Color DialogColor = new Color(0.08f, 0.07f, 0.06f, 0.97f);
+
+    // PauseMenu (Canvas + PauseMenu, always active)
+    // └ Menu (PanelNavigator; inactive until paused)
+    //    ├ Dim, PauseRoot (MenuPanel: title, buttons, hints)
+    //    ├ SettingsPanel (nested prefab, inactive)
+    //    └ ConfirmDialog (MenuPanel + ConfirmDialog, inactive)
+    static void BuildPauseMenuInto(GameObject root, GameObject menuButtonPrefab, GameObject settingsPrefab)
+    {
+        root.name = "PauseMenu";
+        root.layer = LayerMask.NameToLayer("UI");
+        ClearChildren(root);
+
+        Canvas canvas = GetOrAdd<Canvas>(root);
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = PauseCanvasSortOrder;
+        CanvasScaler scaler = GetOrAdd<CanvasScaler>(root);
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+        GetOrAdd<GraphicRaycaster>(root);
+        PauseMenu pauseMenu = GetOrAdd<PauseMenu>(root);
+
+        RectTransform menu = CreateUI("Menu", root.transform);
+        Stretch(menu);
+        PanelNavigator navigator = menu.gameObject.AddComponent<PanelNavigator>();
+
+        Image dim = CreateUI("Dim", menu).gameObject.AddComponent<Image>();
+        Stretch(dim.rectTransform);
+        dim.color = DimColor;
+
+        // Pause list, laid out like the main menu (title and buttons on the left).
+        RectTransform pauseRoot = CreateUI("PauseRoot", menu);
+        Stretch(pauseRoot);
+        MenuPanel rootPanel = pauseRoot.gameObject.AddComponent<MenuPanel>();
+
+        TextMeshProUGUI title = CreateText("Title", pauseRoot, "Paused", 110f, TextColor, TextAlignmentOptions.Left);
+        if (titleFont != null) title.font = titleFont;
+        Place(title.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(140f, 300f), new Vector2(900f, 140f));
+
+        RectTransform list = CreateUI("ButtonList", pauseRoot);
+        Place(list, new Vector2(0f, 0.5f), new Vector2(0f, 1f), new Vector2(140f, 200f), new Vector2(600f, 500f));
+        var listLayout = list.gameObject.AddComponent<VerticalLayoutGroup>();
+        listLayout.spacing = 6f;
+        listLayout.childAlignment = TextAnchor.UpperLeft;
+        listLayout.childControlWidth = false;
+        listLayout.childControlHeight = false;
+        listLayout.childForceExpandWidth = false;
+        listLayout.childForceExpandHeight = false;
+
+        Button resume = CreateListButton(menuButtonPrefab, list, "BtnResume", "Resume");
+        Button reloadCheckpoint = CreateListButton(menuButtonPrefab, list, "BtnReloadCheckpoint", "Reload checkpoint");
+        Button restart = CreateListButton(menuButtonPrefab, list, "BtnRestart", "Restart level");
+        Button settings = CreateListButton(menuButtonPrefab, list, "BtnSettings", "Settings");
+        Button mainMenu = CreateListButton(menuButtonPrefab, list, "BtnMainMenu", "Main menu");
+        Button quit = CreateListButton(menuButtonPrefab, list, "BtnQuit", "Quit game");
+
+        TextMeshProUGUI hints = CreateText("Hints", pauseRoot, "", 24f, MutedColor, TextAlignmentOptions.Center);
+        Place(hints.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(1600f, 40f));
+        InputHints inputHints = hints.gameObject.AddComponent<InputHints>();
+        SetString(inputHints, "keyboardMouseText", "W/S  Select      Enter  Confirm      Esc  Resume");
+        SetString(inputHints, "gamepadText", "D-Pad  Select      A  Confirm      B / Start  Resume");
+        hints.text = "W/S  Select      Enter  Confirm      Esc  Resume";
+
+        SetRef(rootPanel, "firstSelected", resume);
+
+        // Settings: the same prefab as in the main menu.
+        var settingsInstance = (GameObject)PrefabUtility.InstantiatePrefab(settingsPrefab, menu);
+        var settingsRect = (RectTransform)settingsInstance.transform;
+        Stretch(settingsRect);
+        settingsRect.localPosition = Vector3.zero;
+        settingsInstance.SetActive(false);
+
+        ConfirmDialog dialog = CreateConfirmDialog(menu, menuButtonPrefab);
+
+        // Wiring
+        SetRef(navigator, "rootPanel", rootPanel);
+        SetRef(pauseMenu, "menuRoot", menu.gameObject);
+        SetRef(pauseMenu, "navigator", navigator);
+        SetRef(pauseMenu, "settingsPanel", settingsInstance.GetComponent<MenuPanel>());
+        SetRef(pauseMenu, "confirmDialog", dialog);
+        SetRef(pauseMenu, "resumeButton", resume);
+        SetRef(pauseMenu, "reloadCheckpointButton", reloadCheckpoint);
+        SetRef(pauseMenu, "restartButton", restart);
+        SetRef(pauseMenu, "settingsButton", settings);
+        SetRef(pauseMenu, "mainMenuButton", mainMenu);
+        SetRef(pauseMenu, "quitButton", quit);
+
+        // Hidden until paused (PauseMenu also does this in Awake).
+        menu.gameObject.SetActive(false);
+    }
+
+    static Button CreateListButton(GameObject prefab, Transform list, string name, string text)
+    {
+        var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, list);
+        instance.name = name;
+        var rect = (RectTransform)instance.transform;
+        rect.localPosition = new Vector3(rect.localPosition.x, rect.localPosition.y, 0f);
+        MenuButton look = instance.GetComponent<MenuButton>();
+        if (look != null && look.Label != null)
+        {
+            look.Label.text = text;
+        }
+        return instance.GetComponent<Button>();
+    }
+
+    static ConfirmDialog CreateConfirmDialog(Transform parent, GameObject menuButtonPrefab)
+    {
+        RectTransform dialogRoot = CreateUI("ConfirmDialog", parent);
+        Stretch(dialogRoot);
+        MenuPanel panel = dialogRoot.gameObject.AddComponent<MenuPanel>();
+        ConfirmDialog dialog = dialogRoot.gameObject.AddComponent<ConfirmDialog>();
+
+        // Darkens the menu behind and blocks clicks on it.
+        Image shade = CreateUI("Shade", dialogRoot).gameObject.AddComponent<Image>();
+        Stretch(shade.rectTransform);
+        shade.color = new Color(0f, 0f, 0f, 0.6f);
+
+        RectTransform box = CreateUI("Box", dialogRoot);
+        Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 360f));
+        box.gameObject.AddComponent<Image>().color = DialogColor;
+
+        TextMeshProUGUI message = CreateText("Message", box, "Are you sure?", 34f, TextColor, TextAlignmentOptions.Center);
+        message.textWrappingMode = TextWrappingModes.Normal;
+        Place(message.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(800f, 170f));
+
+        Button yes = CreateDialogButton(menuButtonPrefab, box, "BtnYes", "Yes", new Vector2(-150f, 50f));
+        Button no = CreateDialogButton(menuButtonPrefab, box, "BtnNo", "No", new Vector2(150f, 50f));
+
+        SetRef(panel, "firstSelected", no);
+        SetRef(dialog, "messageText", message);
+        SetRef(dialog, "yesButton", yes);
+        SetRef(dialog, "noButton", no);
+        dialogRoot.gameObject.SetActive(false);
+        return dialog;
+    }
+
+    static Button CreateDialogButton(GameObject prefab, Transform parent, string name, string text, Vector2 position)
+    {
+        var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+        instance.name = name;
+        var rect = (RectTransform)instance.transform;
+        Place(rect, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), position, new Vector2(260f, 64f));
+        rect.localPosition = new Vector3(rect.localPosition.x, rect.localPosition.y, 0f);
+        MenuButton look = instance.GetComponent<MenuButton>();
+        if (look != null && look.Label != null)
+        {
+            look.Label.text = text;
+        }
+        // Automatic: left/right between Yes and No (the menu behind is not interactable).
+        Button button = instance.GetComponent<Button>();
+        button.navigation = new Navigation { mode = Navigation.Mode.Automatic };
+        return button;
     }
 
     static void BuildInto(GameObject root, GameObject menuButtonPrefab)

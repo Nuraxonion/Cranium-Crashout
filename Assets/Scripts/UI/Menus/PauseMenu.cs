@@ -1,0 +1,199 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+/// <summary>
+/// The pause menu UI, part of the persistent Systems object (Assets/Prefabs/UI/PauseMenu.prefab,
+/// built by Tools > Cranium Crashout > Build Pause Menu). Shows when <see cref="PauseController"/>
+/// pauses and hides when it resumes; the pause state itself lives in PauseController.
+///
+/// - Esc / B: back one level (Settings → pause list); on the pause list it resumes.
+/// - Start: closes everything from any depth and resumes (settings still get saved).
+/// - Restart level, Main menu and Quit ask for confirmation first.
+/// </summary>
+public class PauseMenu : MonoBehaviour
+{
+    [Tooltip("Everything visible. Inactive while not paused, so its navigator does nothing in gameplay.")]
+    [SerializeField] private GameObject menuRoot;
+    [SerializeField] private PanelNavigator navigator;
+    [SerializeField] private MenuPanel settingsPanel;
+    [SerializeField] private ConfirmDialog confirmDialog;
+
+    [Header("Buttons")]
+    [SerializeField] private Button resumeButton;
+    [Tooltip("Hidden until RespawnManager offers a public respawn call (skipped step 12).")]
+    [SerializeField] private Button reloadCheckpointButton;
+    [SerializeField] private Button restartButton;
+    [SerializeField] private Button settingsButton;
+    [SerializeField] private Button mainMenuButton;
+    [SerializeField] private Button quitButton;
+
+    [Header("Questions")]
+    [SerializeField] private string restartQuestion = "Restart the level?\nProgress since the level started is lost.";
+    [SerializeField] private string mainMenuQuestion = "Return to the main menu?\nUnsaved progress is lost.";
+    [SerializeField] private string quitQuestion = "Quit the game?\nUnsaved progress is lost.";
+
+    private int shownFrame = -1;
+    private bool leaving;
+
+    private void Awake()
+    {
+        AddListener(resumeButton, Resume);
+        AddListener(restartButton, AskRestart);
+        AddListener(settingsButton, OpenSettings);
+        AddListener(mainMenuButton, AskMainMenu);
+        AddListener(quitButton, AskQuit);
+
+        // TODO (step 12, skipped): "Reload checkpoint" needs a public respawn method on
+        // RespawnManager, which belongs to another developer. Until then the button stays hidden.
+        if (reloadCheckpointButton != null)
+        {
+            reloadCheckpointButton.gameObject.SetActive(false);
+        }
+
+        if (menuRoot != null)
+        {
+            menuRoot.SetActive(false);
+        }
+    }
+
+    private void OnEnable()
+    {
+        PauseController.Paused += Show;
+        PauseController.Resumed += Hide;
+        if (navigator != null)
+        {
+            navigator.RootBackRequested += Resume;
+        }
+    }
+
+    private void OnDisable()
+    {
+        PauseController.Paused -= Show;
+        PauseController.Resumed -= Hide;
+        if (navigator != null)
+        {
+            navigator.RootBackRequested -= Resume;
+        }
+    }
+
+    private void Update()
+    {
+        // Not on the frame the menu opened: Start both pauses (Player map) and closes (UI map).
+        if (menuRoot == null || !menuRoot.activeSelf || leaving || Time.frameCount == shownFrame)
+        {
+            return;
+        }
+        if (MenuInput.ClosePause.WasPressedThisFrame())
+        {
+            Resume();
+        }
+    }
+
+    private void Show()
+    {
+        if (menuRoot == null)
+        {
+            return;
+        }
+        leaving = false;
+        shownFrame = Time.frameCount;
+        if (navigator != null && navigator.RootPanel != null)
+        {
+            navigator.RootPanel.SetInteractable(true);
+        }
+        // The navigator selects Resume when it gets enabled.
+        menuRoot.SetActive(true);
+    }
+
+    private void Hide()
+    {
+        if (menuRoot == null || !menuRoot.activeSelf)
+        {
+            return;
+        }
+        if (navigator != null)
+        {
+            // Closes Settings too, which saves the settings.
+            navigator.CloseAll(instant: true);
+        }
+        menuRoot.SetActive(false);
+
+        // Nothing in the hidden menu stays selected during gameplay.
+        GameObject selected = UISelection.Current;
+        if (selected != null && selected.transform.IsChildOf(menuRoot.transform) && EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+        }
+    }
+
+    public void Resume()
+    {
+        if (leaving || PauseController.Instance == null)
+        {
+            return;
+        }
+        PauseController.Instance.Resume();
+    }
+
+    private void OpenSettings()
+    {
+        if (!leaving && navigator != null && settingsPanel != null)
+        {
+            navigator.Open(settingsPanel);
+        }
+    }
+
+    private void AskRestart() => Ask(restartQuestion, () => LoadScene(SceneLoader.ActiveSceneName));
+
+    private void AskMainMenu() => Ask(mainMenuQuestion, () => LoadScene(SceneNames.MainMenu));
+
+    private void AskQuit() => Ask(quitQuestion, QuitGame);
+
+    private void Ask(string question, System.Action onYes)
+    {
+        if (leaving || navigator == null)
+        {
+            return;
+        }
+        if (confirmDialog == null)
+        {
+            onYes();
+            return;
+        }
+        confirmDialog.Show(navigator, question, onYes);
+    }
+
+    private void LoadScene(string sceneName)
+    {
+        if (leaving || SceneLoader.Instance == null || SceneLoader.Instance.IsLoading)
+        {
+            return;
+        }
+        leaving = true;
+        // No more input to the menu while the loading screen fades in over it.
+        if (navigator != null && navigator.RootPanel != null)
+        {
+            navigator.RootPanel.SetInteractable(false);
+        }
+        SceneLoader.Instance.Load(sceneName);
+    }
+
+    private void QuitGame()
+    {
+        leaving = true;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+
+    private static void AddListener(Button button, UnityEngine.Events.UnityAction action)
+    {
+        if (button != null)
+        {
+            button.onClick.AddListener(action);
+        }
+    }
+}
