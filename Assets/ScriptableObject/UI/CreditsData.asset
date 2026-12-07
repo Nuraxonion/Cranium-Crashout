@@ -38,4 +38,8 @@ MonoBehaviour:
       name: Heiko Ihde
     - role: Professor
       name: Sylvius Laak
+  - heading: Thanks to
+    entries:
+    - role: Input prompts
+      name: Kenney (kenney.nl)
   footer: A 3rd-semester project at Mediadesign Hochschule Berlin
