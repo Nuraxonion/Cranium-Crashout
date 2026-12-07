@@ -5,7 +5,8 @@ using UnityEngine;
 // Add to the player (same object as PlayerCombat and Health). Only drawn in the Sandbox
 // (Test_Level); toggle there with the ToggleDebug input action (F3 / right stick press).
 // See DebugVisuals. "Show Debug" off hides them for this object everywhere.
-// Stripped from release builds; only runs in the Editor and in Development Builds.
+// Only runs in the Editor and in Development Builds (Debug.isDebugBuild); in release builds
+// the component switches itself off in Awake and creates nothing.
 [DisallowMultipleComponent]
 public class CombatDebugDraw : MonoBehaviour
 {
@@ -28,7 +29,6 @@ public class CombatDebugDraw : MonoBehaviour
     public Color blockColor = new Color(0.2f, 0.4f, 1f);
     public Color blockFlashColor = Color.cyan;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
     const int CircleSegments = 32;
 
     PlayerCombat combat;
@@ -50,6 +50,13 @@ public class CombatDebugDraw : MonoBehaviour
 
     void Awake()
     {
+        // Release build: do nothing at all (no material, no line objects, no event hooks).
+        if (!Debug.isDebugBuild)
+        {
+            enabled = false;
+            return;
+        }
+
         combat = GetComponent<PlayerCombat>();
         health = GetComponent<Health>();
         if (combat == null) Debug.LogWarning("CombatDebugDraw: no PlayerCombat on " + name + ", attack lines disabled.", this);
@@ -98,6 +105,8 @@ public class CombatDebugDraw : MonoBehaviour
 
     void LateUpdate()
     {
+        if (poolRoot == null) return; // release build (re-enabled by hand): nothing was set up
+
         used = 0;
         // Sandbox only, toggled with ToggleDebug, hidden while loading: see DebugVisuals.
         bool visible = showDebug && DebugVisuals.Visible;
@@ -213,5 +222,4 @@ public class CombatDebugDraw : MonoBehaviour
         used++;
         return lr;
     }
-#endif
 }
