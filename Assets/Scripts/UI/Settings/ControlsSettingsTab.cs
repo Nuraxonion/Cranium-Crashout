@@ -3,7 +3,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Controls tab: mouse and controller look sensitivity, invert camera Y, and the generated list
+/// Controls tab: mouse and controller look sensitivity, invert camera Y, a button that opens the
+/// controls overview with pictures (<see cref="ControlsLayoutOverlay"/>), and the generated list
 /// of all controls below. The camera reads these values every frame (see <see cref="LookSettings"/>),
 /// so changes apply immediately, also from the pause menu.
 ///
@@ -18,9 +19,31 @@ public class ControlsSettingsTab : SettingsTab
     [SerializeField] private SliderRow mouseSensitivity;
     [SerializeField] private SliderRow stickSensitivity;
     [SerializeField] private OptionRow invertY;
+    [Tooltip("Opens the controls overview with button pictures (ControlsLayoutOverlay).")]
+    [SerializeField] private Button showLayoutButton;
     [SerializeField] private BindingListView bindingList;
 
     private IReadOnlyList<BindingRow> bindingRows;
+
+    private void Awake()
+    {
+        if (showLayoutButton != null)
+        {
+            showLayoutButton.onClick.AddListener(ShowLayout);
+        }
+    }
+
+    private void ShowLayout()
+    {
+        ControlsLayoutOverlay overlay = ControlsLayoutOverlay.Instance;
+        PanelNavigator navigator = GetComponentInParent<PanelNavigator>(true);
+        if (overlay == null || navigator == null)
+        {
+            Debug.LogWarning("ControlsSettingsTab: no ControlsLayoutOverlay (Systems) or no PanelNavigator in the parents.", this);
+            return;
+        }
+        overlay.Show(navigator);
+    }
 
     /// <summary>Multiplier as text, e.g. "1.0x".</summary>
     public static string FormatMultiplier(float sliderValue) => (sliderValue / SliderScale).ToString("0.0") + "x";
@@ -75,6 +98,7 @@ public class ControlsSettingsTab : SettingsTab
         AddIfPresent(chain, mouseSensitivity);
         AddIfPresent(chain, stickSensitivity);
         AddIfPresent(chain, invertY);
+        AddIfPresent(chain, showLayoutButton);
         if (bindingRows != null)
         {
             foreach (BindingRow row in bindingRows)

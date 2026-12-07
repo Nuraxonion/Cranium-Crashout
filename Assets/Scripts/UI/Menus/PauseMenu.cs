@@ -25,6 +25,8 @@ public class PauseMenu : MonoBehaviour
     [SerializeField] private Button reloadCheckpointButton;
     [SerializeField] private Button restartButton;
     [SerializeField] private Button settingsButton;
+    [Tooltip("Opens the controls overview (ControlsLayoutOverlay on Systems).")]
+    [SerializeField] private Button controlsButton;
     [SerializeField] private Button mainMenuButton;
     [SerializeField] private Button quitButton;
 
@@ -41,6 +43,7 @@ public class PauseMenu : MonoBehaviour
         AddListener(resumeButton, Resume);
         AddListener(restartButton, AskRestart);
         AddListener(settingsButton, OpenSettings);
+        AddListener(controlsButton, OpenControls);
         AddListener(mainMenuButton, AskMainMenu);
         AddListener(quitButton, AskQuit);
 
@@ -141,6 +144,14 @@ public class PauseMenu : MonoBehaviour
         if (!leaving && navigator != null && settingsPanel != null)
         {
             navigator.Open(settingsPanel);
+        }
+    }
+
+    private void OpenControls()
+    {
+        if (!leaving && navigator != null && ControlsLayoutOverlay.Instance != null)
+        {
+            ControlsLayoutOverlay.Instance.Show(navigator);
         }
     }
 

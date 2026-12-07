@@ -119,7 +119,7 @@ public class BindingListView : MonoBehaviour
     }
 
     /// <summary>"RespawnHead" -> "Respawn head".</summary>
-    private static string SplitWords(string name)
+    public static string SplitWords(string name)
     {
         var builder = new StringBuilder(name.Length + 4);
         for (int i = 0; i < name.Length; i++)

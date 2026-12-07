@@ -211,6 +211,7 @@ public static class MenuPrefabBuilder
         Button reloadCheckpoint = CreateListButton(menuButtonPrefab, list, "BtnReloadCheckpoint", "Reload checkpoint");
         Button restart = CreateListButton(menuButtonPrefab, list, "BtnRestart", "Restart level");
         Button settings = CreateListButton(menuButtonPrefab, list, "BtnSettings", "Settings");
+        Button controls = CreateListButton(menuButtonPrefab, list, "BtnControls", "Controls");
         Button mainMenu = CreateListButton(menuButtonPrefab, list, "BtnMainMenu", "Main menu");
         Button quit = CreateListButton(menuButtonPrefab, list, "BtnQuit", "Quit game");
 
@@ -242,6 +243,7 @@ public static class MenuPrefabBuilder
         SetRef(pauseMenu, "reloadCheckpointButton", reloadCheckpoint);
         SetRef(pauseMenu, "restartButton", restart);
         SetRef(pauseMenu, "settingsButton", settings);
+        SetRef(pauseMenu, "controlsButton", controls);
         SetRef(pauseMenu, "mainMenuButton", mainMenu);
         SetRef(pauseMenu, "quitButton", quit);
 
@@ -311,6 +313,311 @@ public static class MenuPrefabBuilder
         button.navigation = new Navigation { mode = Navigation.Mode.Automatic };
         return button;
     }
+
+    // ------------------------------------------------------------------ Controls layout overlay
+
+    const string ControlsLayoutPath = PrefabFolder + "/ControlsLayoutOverlay.prefab";
+    const string PromptFolder = "Assets/Textures/UI/InputPrompts";
+    const string PromptIconsPath = "Assets/ScriptableObject/UI/InputPromptIcons.asset";
+    const int ControlsLayoutSortOrder = 60; // above the pause menu (50), below the loading screen (100)
+    const float PromptIconSize = 64f;
+
+    // Control path -> Kenney Input Prompts file name (Assets/Textures/UI/InputPrompts/<name>.png).
+    static readonly string[,] PromptMap =
+    {
+        { "<Keyboard>/escape", "keyboard_escape" },
+        { "<Keyboard>/tab", "keyboard_tab" },
+        { "<Keyboard>/q", "keyboard_q" },
+        { "<Keyboard>/w", "keyboard_w" },
+        { "<Keyboard>/e", "keyboard_e" },
+        { "<Keyboard>/r", "keyboard_r" },
+        { "<Keyboard>/a", "keyboard_a" },
+        { "<Keyboard>/s", "keyboard_s" },
+        { "<Keyboard>/d", "keyboard_d" },
+        { "<Keyboard>/f", "keyboard_f" },
+        { "<Keyboard>/h", "keyboard_h" },
+        { "<Keyboard>/f3", "keyboard_f3" },
+        { "<Keyboard>/shift", "keyboard_shift" },
+        { "<Keyboard>/leftShift", "keyboard_shift" },
+        { "<Keyboard>/rightShift", "keyboard_shift" },
+        { "<Keyboard>/ctrl", "keyboard_ctrl" },
+        { "<Keyboard>/leftCtrl", "keyboard_ctrl" },
+        { "<Keyboard>/rightCtrl", "keyboard_ctrl" },
+        { "<Keyboard>/space", "keyboard_space" },
+        { "<Mouse>/leftButton", "mouse_left" },
+        { "<Mouse>/rightButton", "mouse_right" },
+        { "<Mouse>/delta", "mouse_move" },
+        { "<Mouse>/scroll", "mouse_scroll" },
+        { "<Gamepad>/buttonSouth", "xbox_button_color_a" },
+        { "<Gamepad>/buttonEast", "xbox_button_color_b" },
+        { "<Gamepad>/buttonWest", "xbox_button_color_x" },
+        { "<Gamepad>/buttonNorth", "xbox_button_color_y" },
+        { "<Gamepad>/leftShoulder", "xbox_lb" },
+        { "<Gamepad>/rightShoulder", "xbox_rb" },
+        { "<Gamepad>/leftTrigger", "xbox_lt" },
+        { "<Gamepad>/rightTrigger", "xbox_rt" },
+        { "<Gamepad>/leftStick", "xbox_stick_l" },
+        { "<Gamepad>/rightStick", "xbox_stick_r" },
+        { "<Gamepad>/leftStickPress", "xbox_stick_l_press" },
+        { "<Gamepad>/rightStickPress", "xbox_stick_r_press" },
+        { "<Gamepad>/dpad", "xbox_dpad" },
+        { "<Gamepad>/select", "xbox_button_view" },
+        { "<Gamepad>/start", "xbox_button_menu" },
+    };
+
+    [MenuItem("Tools/Cranium Crashout/Build Controls Layout")]
+    static void BuildControlsLayout()
+    {
+        GameObject menuButtonPrefab = LoadShared();
+        if (menuButtonPrefab == null)
+        {
+            return;
+        }
+        if (!AssetDatabase.IsValidFolder(PromptFolder))
+        {
+            Debug.LogError(LogPrefix + "Kenney Input Prompts not found in " + PromptFolder);
+            return;
+        }
+        ImportPromptsAsSprites();
+        InputPromptIcons icons = BuildPromptIcons();
+        if (icons == null)
+        {
+            return;
+        }
+        BuildPrefab(ControlsLayoutPath, "ControlsLayoutOverlay", root => BuildControlsLayoutInto(root, menuButtonPrefab, icons));
+    }
+
+    // UI sprites: no mipmaps, transparent edges clean, no compression blur on small icons.
+    static void ImportPromptsAsSprites()
+    {
+        int changed = 0;
+        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { PromptFolder }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null)
+            {
+                continue;
+            }
+            if (importer.textureType == TextureImporterType.Sprite && importer.spriteImportMode == SpriteImportMode.Single
+                && !importer.mipmapEnabled && importer.alphaIsTransparency
+                && importer.textureCompression == TextureImporterCompression.Uncompressed)
+            {
+                continue;
+            }
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.mipmapEnabled = false;
+            importer.alphaIsTransparency = true;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.SaveAndReimport();
+            changed++;
+        }
+        if (changed > 0)
+        {
+            Debug.Log(LogPrefix + "Set " + changed + " input prompt textures to Sprite.");
+        }
+    }
+
+    // Creates the icon set, or refills the existing one (its GUID stays, so references stay).
+    static InputPromptIcons BuildPromptIcons()
+    {
+        var icons = AssetDatabase.LoadAssetAtPath<InputPromptIcons>(PromptIconsPath);
+        if (icons == null)
+        {
+            icons = ScriptableObject.CreateInstance<InputPromptIcons>();
+            AssetDatabase.CreateAsset(icons, PromptIconsPath);
+        }
+
+        icons.keyboardMouseIcon = LoadPrompt("keyboard");
+        icons.gamepadIcon = LoadPrompt("controller_xboxseries");
+        icons.entries.Clear();
+        for (int i = 0; i < PromptMap.GetLength(0); i++)
+        {
+            Sprite sprite = LoadPrompt(PromptMap[i, 1]);
+            if (sprite == null)
+            {
+                Debug.LogWarning(LogPrefix + "Missing prompt picture " + PromptMap[i, 1] + ".png; " + PromptMap[i, 0] + " will show as text.");
+                continue;
+            }
+            icons.entries.Add(new InputPromptIcons.Entry { controlPath = PromptMap[i, 0], sprite = sprite });
+        }
+        EditorUtility.SetDirty(icons);
+        AssetDatabase.SaveAssets();
+        return icons;
+    }
+
+    static Sprite LoadPrompt(string fileName)
+    {
+        return AssetDatabase.LoadAssetAtPath<Sprite>(PromptFolder + "/" + fileName + ".png");
+    }
+
+    // ControlsLayoutOverlay (Canvas + ControlsLayoutOverlay, always active)
+    // └ Panel (MenuPanel; inactive until opened)
+    //    ├ Backdrop, Title, TabBar {Keyboard & Mouse, Controller}
+    //    ├ KeyboardMouseGrid, GamepadGrid (entries created at runtime)
+    //    ├ EntryTemplate (inactive), Back button, Hints
+    static void BuildControlsLayoutInto(GameObject root, GameObject menuButtonPrefab, InputPromptIcons icons)
+    {
+        root.name = "ControlsLayoutOverlay";
+        root.layer = LayerMask.NameToLayer("UI");
+        ClearChildren(root);
+
+        Canvas canvas = GetOrAdd<Canvas>(root);
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = ControlsLayoutSortOrder;
+        CanvasScaler scaler = GetOrAdd<CanvasScaler>(root);
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+        GetOrAdd<GraphicRaycaster>(root);
+        ControlsLayoutOverlay overlay = GetOrAdd<ControlsLayoutOverlay>(root);
+
+        RectTransform panelRect = CreateUI("Panel", root.transform);
+        Stretch(panelRect);
+        MenuPanel panel = panelRect.gameObject.AddComponent<MenuPanel>(); // adds the CanvasGroup
+
+        // Covers whatever menu is behind and blocks clicks on it.
+        Image backdrop = CreateUI("Backdrop", panelRect).gameObject.AddComponent<Image>();
+        Stretch(backdrop.rectTransform);
+        backdrop.color = DimColor;
+
+        TextMeshProUGUI title = CreateText("Title", panelRect, "Controls", 96f, TextColor, TextAlignmentOptions.Center);
+        if (titleFont != null) title.font = titleFont;
+        Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(1000f, 120f));
+
+        RectTransform tabBar = CreateUI("TabBar", panelRect);
+        Place(tabBar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -200f), new Vector2(1000f, 70f));
+        var tabLayout = tabBar.gameObject.AddComponent<HorizontalLayoutGroup>();
+        tabLayout.spacing = 40f;
+        tabLayout.childAlignment = TextAnchor.MiddleCenter;
+        tabLayout.childControlWidth = true;
+        tabLayout.childControlHeight = true;
+        tabLayout.childForceExpandWidth = false;
+        tabLayout.childForceExpandHeight = false;
+        TabButton keyboardTab = CreateIconTabButton(tabBar, "Keyboard & Mouse", icons.keyboardMouseIcon);
+        TabButton gamepadTab = CreateIconTabButton(tabBar, "Controller", icons.gamepadIcon);
+        keyboardTab.SetActive(true);
+        gamepadTab.SetActive(false);
+
+        RectTransform keyboardGrid = CreateEntryGrid(panelRect, "KeyboardMouseGrid");
+        RectTransform gamepadGrid = CreateEntryGrid(panelRect, "GamepadGrid");
+        gamepadGrid.gameObject.SetActive(false);
+
+        ControlsLayoutEntry template = CreateLayoutEntry(panelRect);
+
+        Button back = CreateMenuButton(menuButtonPrefab, panelRect, "BtnBack", "Back", new Vector2(0f, 110f));
+
+        TextMeshProUGUI hints = CreateText("Hints", panelRect, "", 24f, MutedColor, TextAlignmentOptions.Center);
+        Place(hints.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(1600f, 40f));
+        InputHints inputHints = hints.gameObject.AddComponent<InputHints>();
+        SetString(inputHints, "keyboardMouseText", "Q/E  Switch view      Esc  Back");
+        SetString(inputHints, "gamepadText", "LB/RB  Switch view      B  Back");
+        hints.text = "Q/E  Switch view      Esc  Back";
+
+        // Wiring
+        SetRef(panel, "firstSelected", back);
+        SetRef(overlay, "panel", panel);
+        SetRef(overlay, "icons", icons);
+        SetRef(overlay, "backButton", back);
+        SetRef(overlay, "keyboardMouseTab", keyboardTab);
+        SetRef(overlay, "gamepadTab", gamepadTab);
+        SetRef(overlay, "keyboardMouseGrid", keyboardGrid);
+        SetRef(overlay, "gamepadGrid", gamepadGrid);
+        SetRef(overlay, "entryTemplate", template);
+
+        panelRect.gameObject.SetActive(false);
+    }
+
+    static TabButton CreateIconTabButton(Transform tabBar, string title, Sprite icon)
+    {
+        TabButton tab = CreateTabButton(tabBar, title);
+        var rect = (RectTransform)tab.transform;
+        LayoutElement element = rect.GetComponent<LayoutElement>();
+        element.preferredWidth = 420f;
+        element.preferredHeight = 70f;
+
+        Image image = CreateUI("Icon", rect).gameObject.AddComponent<Image>();
+        image.sprite = icon;
+        image.preserveAspect = true;
+        image.raycastTarget = false;
+        Place(image.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 4f), new Vector2(56f, 56f));
+
+        RectTransform label = (RectTransform)rect.Find("Label");
+        label.offsetMin = new Vector2(70f, label.offsetMin.y);
+        return tab;
+    }
+
+    // Two columns, filled top to bottom, then left to right.
+    static RectTransform CreateEntryGrid(Transform parent, string name)
+    {
+        RectTransform grid = CreateUI(name, parent);
+        Place(grid, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -300f), new Vector2(1720f, 580f));
+        var layout = grid.gameObject.AddComponent<GridLayoutGroup>();
+        layout.cellSize = new Vector2(840f, 80f);
+        layout.spacing = new Vector2(40f, 12f);
+        layout.startCorner = GridLayoutGroup.Corner.UpperLeft;
+        layout.startAxis = GridLayoutGroup.Axis.Vertical;
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        layout.constraintCount = 2;
+        return grid;
+    }
+
+    // Entry: pictures right-aligned in a fixed column, the action name after them.
+    static ControlsLayoutEntry CreateLayoutEntry(Transform parent)
+    {
+        RectTransform entryRect = CreateUI("EntryTemplate", parent);
+        Place(entryRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(840f, 80f));
+
+        RectTransform iconRow = CreateUI("Icons", entryRect);
+        iconRow.anchorMin = new Vector2(0f, 0f);
+        iconRow.anchorMax = new Vector2(0f, 1f);
+        iconRow.pivot = new Vector2(0f, 0.5f);
+        iconRow.anchoredPosition = Vector2.zero;
+        iconRow.sizeDelta = new Vector2(360f, 0f);
+        var rowLayout = iconRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+        rowLayout.spacing = 6f;
+        rowLayout.childAlignment = TextAnchor.MiddleRight;
+        rowLayout.childControlWidth = true;
+        rowLayout.childControlHeight = true;
+        rowLayout.childForceExpandWidth = false;
+        rowLayout.childForceExpandHeight = false;
+
+        Image iconTemplate = CreateUI("IconTemplate", iconRow).gameObject.AddComponent<Image>();
+        iconTemplate.preserveAspect = true;
+        iconTemplate.raycastTarget = false;
+        var iconElement = iconTemplate.gameObject.AddComponent<LayoutElement>();
+        iconElement.preferredWidth = PromptIconSize;
+        iconElement.preferredHeight = PromptIconSize;
+        iconTemplate.gameObject.SetActive(false);
+
+        TextMeshProUGUI textTemplate = CreateText("TextTemplate", iconRow, "/", ValueSize, AmberColor, TextAlignmentOptions.Center);
+        textTemplate.richText = false;
+        textTemplate.gameObject.SetActive(false);
+
+        TextMeshProUGUI label = CreateText("Label", entryRect, "Action", LabelSize, TextColor, TextAlignmentOptions.Left);
+        label.enableAutoSizing = true;
+        label.fontSizeMax = LabelSize;
+        label.fontSizeMin = 20f;
+        RectTransform labelRect = label.rectTransform;
+        labelRect.anchorMin = new Vector2(0f, 0f);
+        labelRect.anchorMax = new Vector2(1f, 1f);
+        labelRect.pivot = new Vector2(0f, 0.5f);
+        labelRect.offsetMin = new Vector2(390f, 0f);
+        labelRect.offsetMax = Vector2.zero;
+
+        ControlsLayoutEntry entry = entryRect.gameObject.AddComponent<ControlsLayoutEntry>();
+        SetRef(entry, "label", label);
+        SetRef(entry, "icons", iconRow);
+        SetRef(entry, "iconTemplate", iconTemplate);
+        SetRef(entry, "textTemplate", textTemplate);
+        entryRect.gameObject.SetActive(false);
+        return entry;
+    }
+
+    // ------------------------------------------------------------------ Settings panel
 
     static void BuildInto(GameObject root, GameObject menuButtonPrefab)
     {
@@ -396,15 +703,31 @@ public static class MenuPrefabBuilder
         SliderRow mouse = CreateSliderRow(page, "MouseSensitivity", "Mouse sensitivity");
         SliderRow stick = CreateSliderRow(page, "StickSensitivity", "Controller sensitivity");
         OptionRow invert = CreateOptionRow(page, "InvertY", "Invert camera Y");
-        BindingListView list = CreateBindingList(page, 3);
+        Button showLayout = CreateActionRow(page, "ShowLayout", "Controls layout", "Show");
+        BindingListView list = CreateBindingList(page, 4);
 
         var tab = page.gameObject.AddComponent<ControlsSettingsTab>();
-        SetupTab(tab, SettingsCategory.Controls, "Controls", mouse.GetComponent<Selectable>(), invert.GetComponent<Selectable>());
+        SetupTab(tab, SettingsCategory.Controls, "Controls", mouse.GetComponent<Selectable>(), showLayout);
         SetRef(tab, "mouseSensitivity", mouse);
         SetRef(tab, "stickSensitivity", stick);
         SetRef(tab, "invertY", invert);
+        SetRef(tab, "showLayoutButton", showLayout);
         SetRef(tab, "bindingList", list);
         return tab;
+    }
+
+    // Row that does something on Submit/click: label on the left, action word on the right.
+    static Button CreateActionRow(Transform page, string name, string label, string actionText)
+    {
+        GameObject row = CreateRowBase(page, name, label, out TextMeshProUGUI labelText, out Image skull);
+        var button = row.AddComponent<Button>();
+
+        TextMeshProUGUI value = CreateText("Value", row.transform, actionText + "  >", ValueSize, AmberColor, TextAlignmentOptions.Center);
+        value.richText = false;
+        Place(value.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-180f, 0f), new Vector2(320f, RowHeight));
+
+        AddRowLook(row, button, labelText, skull);
+        return button;
     }
 
     const float BindingRowHeight = 44f;
