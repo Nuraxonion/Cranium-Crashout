@@ -55,6 +55,9 @@ public class SettingsManager : MonoBehaviour
     public event Action AudioChanged;
     public event Action AccessibilityChanged;
 
+    /// <summary>Raised together with the category event above, with the category that changed.</summary>
+    public event Action<SettingsCategory> CategoryChanged;
+
     // Controls
     private float mouseSensitivity;
     private float stickSensitivity;
@@ -319,10 +322,10 @@ public class SettingsManager : MonoBehaviour
     /// <summary>Raises the change event of every category (e.g. after loading).</summary>
     public void RaiseAll()
     {
-        ControlsChanged?.Invoke();
-        VideoChanged?.Invoke();
-        AudioChanged?.Invoke();
-        AccessibilityChanged?.Invoke();
+        foreach (SettingsCategory category in Enum.GetValues(typeof(SettingsCategory)))
+        {
+            Raise(category);
+        }
     }
 
     // ---------------------------------------------------------------- Helpers
@@ -330,6 +333,11 @@ public class SettingsManager : MonoBehaviour
     private void Changed(SettingsCategory category)
     {
         HasUnsavedChanges = true;
+        Raise(category);
+    }
+
+    private void Raise(SettingsCategory category)
+    {
         switch (category)
         {
             case SettingsCategory.Controls: ControlsChanged?.Invoke(); break;
@@ -337,6 +345,7 @@ public class SettingsManager : MonoBehaviour
             case SettingsCategory.Audio: AudioChanged?.Invoke(); break;
             case SettingsCategory.Accessibility: AccessibilityChanged?.Invoke(); break;
         }
+        CategoryChanged?.Invoke(category);
     }
 
     private void SetFloat(ref float field, float value, SettingsCategory category)
