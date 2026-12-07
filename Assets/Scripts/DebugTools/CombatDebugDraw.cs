@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Debug lines for the player's attack and block. Visible in the Game view (no Gizmos needed).
-// Add to the player (same object as PlayerCombat and Health). Toggle at runtime with the
-// ToggleDebug input action (F3 / right stick press by default).
+// Add to the player (same object as PlayerCombat and Health). Only drawn in the Sandbox
+// (Test_Level); toggle there with the ToggleDebug input action (F3 / right stick press).
+// See DebugVisuals. "Show Debug" off hides them for this object everywhere.
 // Stripped from release builds; only runs in the Editor and in Development Builds.
 [DisallowMultipleComponent]
 public class CombatDebugDraw : MonoBehaviour
@@ -95,21 +96,14 @@ public class CombatDebugDraw : MonoBehaviour
         blockTime = Time.time;
     }
 
-    void Update()
-    {
-        if (GameInput.ToggleDebug.WasPressedThisFrame())
-        {
-            showDebug = !showDebug;
-            Debug.Log("Combat debug " + (showDebug ? "ON" : "OFF"));
-        }
-    }
-
     void LateUpdate()
     {
         used = 0;
-        poolRoot.gameObject.SetActive(showDebug);
+        // Sandbox only, toggled with ToggleDebug, hidden while loading: see DebugVisuals.
+        bool visible = showDebug && DebugVisuals.Visible;
+        poolRoot.gameObject.SetActive(visible);
 
-        if (showDebug)
+        if (visible)
         {
             if (showAttack && combat != null) DrawAttack();
             if (showBlock && health != null) DrawBlock();

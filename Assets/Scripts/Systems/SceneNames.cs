@@ -20,4 +20,10 @@ public static class SceneNames
     {
         return Array.IndexOf(Levels, sceneName) >= 0;
     }
+
+    /// <summary>True for the Sandbox (test level): the only scene where debug visuals are allowed.</summary>
+    public static bool IsSandbox(string sceneName)
+    {
+        return sceneName == TestLevel;
+    }
 }

@@ -2,7 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Placeholder overhead display: a "!" when the enemy notices the player, and an optional
-/// debug label with the state and stagger meter. Uses OnGUI, so it needs no Canvas.
+/// debug label with the state and stagger meter (Sandbox only, see DebugVisuals).
+/// Uses OnGUI, so it needs no Canvas; both are hidden while the loading screen is up.
 /// </summary>
 [RequireComponent(typeof(EnemyBase))]
 public class EnemyOverheadUI : MonoBehaviour
@@ -33,8 +34,14 @@ public class EnemyOverheadUI : MonoBehaviour
 
     private void OnGUI()
     {
+        // OnGUI draws above every canvas: hide everything while the loading screen is up.
+        if (Event.current.type != EventType.Repaint || DebugVisuals.Suppressed)
+        {
+            return;
+        }
+
         Camera cam = Camera.main;
-        if (cam == null || Event.current.type != EventType.Repaint)
+        if (cam == null)
         {
             return;
         }
@@ -61,7 +68,8 @@ public class EnemyOverheadUI : MonoBehaviour
             GUI.Label(new Rect(x, y - LabelHeight, LabelWidth, LabelHeight), "!", alertStyle);
         }
 
-        if (showDebugInfo)
+        // Debug label: Sandbox only, toggled with ToggleDebug (see DebugVisuals).
+        if (showDebugInfo && DebugVisuals.Visible)
         {
             debugStyle.normal.textColor = debugColor;
             string text = enemy.State + "\nStagger " + enemy.StaggerMeter.ToString("0") + " / " + enemy.StaggerLimit.ToString("0");
