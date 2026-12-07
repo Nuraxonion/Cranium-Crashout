@@ -629,6 +629,9 @@ GameObject:
   - component: {fileID: 3890314834110233948}
   - component: {fileID: 1634241732681631194}
   - component: {fileID: 6728362104910630661}
+  - component: {fileID: -6500365726564510043}
+  - component: {fileID: 5363484099633409414}
+  - component: {fileID: -5888711624120575254}
   m_Layer: 0
   m_Name: Systems
   m_TagString: Untagged
@@ -676,7 +679,7 @@ AudioSource:
   m_GameObject: {fileID: 8870347911760384723}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -6173290565690097735, guid: d732685e5bc63d04981961fd5f9debe8, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
@@ -779,6 +782,48 @@ MonoBehaviour:
   navigateClip: {fileID: 0}
   submitClip: {fileID: 0}
   backClip: {fileID: 0}
+--- !u!114 &-6500365726564510043
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8870347911760384723}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2995a17d2dbce0e4e87583a00c3cc4b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SettingsManager
+--- !u!114 &5363484099633409414
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8870347911760384723}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 367e347b5dc99aa4f88e168382580df1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AudioSettingsApplier
+  mixer: {fileID: 24100000, guid: d732685e5bc63d04981961fd5f9debe8, type: 2}
+  sfxGroup: {fileID: 3783642564850721330, guid: d732685e5bc63d04981961fd5f9debe8, type: 2}
+  pausedMusicOffsetDb: -8
+  pausedLowpassHz: 800
+  openLowpassHz: 22000
+  pauseFadeTime: 0.3
+--- !u!114 &-5888711624120575254
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8870347911760384723}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83706d27e6145b24f81f9e8a03a7a8ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VideoSettingsApplier
 --- !u!1 &9205227325735378505
 GameObject:
   m_ObjectHideFlags: 0
