@@ -92,7 +92,8 @@ public class SplashScreen : MonoBehaviour
 
         if (SceneLoader.Instance != null)
         {
-            SceneLoader.Instance.Load(SceneNames.MainMenu);
+            // The splash is already black: switch directly, no loading screen.
+            SceneLoader.Instance.Load(SceneNames.MainMenu, useLoadingScreen: false);
         }
         else
         {

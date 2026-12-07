@@ -5,22 +5,31 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// The one place that changes scenes. Loads by name (see <see cref="SceneNames"/>),
-/// asynchronously, one load at a time. Always restores Time.timeScale to 1 first, so a
-/// load started from the pause menu never arrives in a frozen scene.
+/// asynchronously, one load at a time.
 ///
-/// Lives on the persistent Systems object. The loading screen is added in a later step.
+/// With the loading screen: fade to the loading screen, restore Time.timeScale to 1 (so a
+/// load started from the pause menu never arrives in a frozen scene), load in the background,
+/// keep the screen up for at least <see cref="minDisplayTime"/> so it never flickers, then
+/// fade into the new scene. Everything runs on unscaled time.
+///
+/// Lives on the persistent Systems object.
 /// </summary>
 public class SceneLoader : MonoBehaviour
 {
     public static SceneLoader Instance { get; private set; }
 
-    /// <summary>True from <see cref="Load"/> until the new scene is active.</summary>
+    [Tooltip("The loading screen on the Systems object. Empty = scenes switch without one.")]
+    [SerializeField] private LoadingScreen loadingScreen;
+    [Tooltip("Seconds the loading screen stays fully visible at least (real time).")]
+    [SerializeField, Min(0f)] private float minDisplayTime = 1f;
+
+    /// <summary>True from <see cref="Load"/> until the new scene is fully visible.</summary>
     public bool IsLoading { get; private set; }
 
     /// <summary>Raised when a load begins, with the target scene name.</summary>
     public event Action<string> LoadStarted;
 
-    /// <summary>Raised once the new scene is loaded and active, with its name.</summary>
+    /// <summary>Raised once the new scene is active and the loading screen has faded out.</summary>
     public event Action<string> LoadFinished;
 
     /// <summary>Name of the currently active scene.</summary>
@@ -45,8 +54,11 @@ public class SceneLoader : MonoBehaviour
         }
     }
 
-    /// <summary>Loads the scene with this name. Ignored while another load is running.</summary>
-    public void Load(string sceneName)
+    /// <summary>
+    /// Loads the scene with this name. Ignored while another load is running.
+    /// <paramref name="useLoadingScreen"/> = false switches directly (splash to main menu).
+    /// </summary>
+    public void Load(string sceneName, bool useLoadingScreen = true)
     {
         if (IsLoading)
         {
@@ -58,7 +70,7 @@ public class SceneLoader : MonoBehaviour
             Debug.LogError($"SceneLoader: scene '{sceneName}' is not in Build Settings (or not enabled).");
             return;
         }
-        StartCoroutine(LoadRoutine(sceneName));
+        StartCoroutine(LoadRoutine(sceneName, useLoadingScreen && loadingScreen != null));
     }
 
     /// <summary>Loads the active scene again from scratch (Restart level).</summary>
@@ -67,16 +79,53 @@ public class SceneLoader : MonoBehaviour
         Load(ActiveSceneName);
     }
 
-    private IEnumerator LoadRoutine(string sceneName)
+    private IEnumerator LoadRoutine(string sceneName, bool withScreen)
     {
         IsLoading = true;
-        Time.timeScale = 1f;
         LoadStarted?.Invoke(sceneName);
 
+        if (withScreen)
+        {
+            yield return loadingScreen.Show();
+        }
+
+        // Only now, with the old scene covered, so a paused scene doesn't visibly unfreeze.
+        Time.timeScale = 1f;
+
+        float shownSince = Time.unscaledTime;
         AsyncOperation operation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
+
+        if (withScreen)
+        {
+            // Hold activation until the minimum time has passed. Async progress stops at 0.9
+            // while activation is held. The bar follows whichever is slower: the real load or
+            // the minimum time, so it always fills smoothly.
+            operation.allowSceneActivation = false;
+            while (true)
+            {
+                float loaded = Mathf.Clamp01(operation.progress / 0.9f);
+                float timed = minDisplayTime > 0f ? Mathf.Clamp01((Time.unscaledTime - shownSince) / minDisplayTime) : 1f;
+                loadingScreen.SetProgress(Mathf.Min(loaded, timed));
+
+                if (loaded >= 1f && timed >= 1f && loadingScreen.ProgressShown)
+                {
+                    break;
+                }
+                yield return null;
+            }
+            operation.allowSceneActivation = true;
+        }
+
         while (!operation.isDone)
         {
             yield return null;
+        }
+
+        if (withScreen)
+        {
+            // One frame for the new scene's Start methods and first render, then fade in.
+            yield return null;
+            yield return loadingScreen.Hide();
         }
 
         IsLoading = false;
