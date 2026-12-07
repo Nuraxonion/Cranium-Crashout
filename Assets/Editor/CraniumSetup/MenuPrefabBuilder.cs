@@ -145,6 +145,7 @@ public static class MenuPrefabBuilder
         Place(pages, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -310f), new Vector2(ContentWidth, 520f));
 
         var tabs = new List<SettingsTab>();
+        tabs.Add(BuildVideoTab(pages));
         tabs.Add(BuildAudioTab(pages));
         tabs.Add(BuildAccessibilityTab(pages));
 
@@ -179,6 +180,47 @@ public static class MenuPrefabBuilder
     }
 
     // ------------------------------------------------------------------ Tabs
+
+    static SettingsTab BuildVideoTab(Transform pages)
+    {
+        RectTransform page = CreatePage(pages, "VideoTab");
+        OptionRow displayMode = CreateOptionRow(page, "DisplayMode", "Display mode");
+        OptionRow resolution = CreateOptionRow(page, "Resolution", "Resolution");
+        OptionRow vSync = CreateOptionRow(page, "VSync", "VSync");
+        SliderRow gamma = CreateSliderRow(page, "Gamma", "Gamma");
+        CreateGammaPreview(page, 4);
+
+        var tab = page.gameObject.AddComponent<VideoSettingsTab>();
+        SetupTab(tab, SettingsCategory.Video, "Video", displayMode.GetComponent<Selectable>());
+        SetRef(tab, "displayMode", displayMode);
+        SetRef(tab, "resolution", resolution);
+        SetRef(tab, "vSync", vSync);
+        SetRef(tab, "gamma", gamma);
+        return tab;
+    }
+
+    // Black box under the rows: very dark symbol + instruction. Outside the row layout.
+    static void CreateGammaPreview(RectTransform page, int rowsAbove)
+    {
+        RectTransform box = CreateUI("GammaPreview", page);
+        box.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+        float top = rowsAbove * RowHeight + (rowsAbove - 1) * RowSpacing + 30f;
+        Place(box, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -top), new Vector2(760f, 150f));
+        Image background = box.gameObject.AddComponent<Image>();
+        background.color = Color.black;
+        background.raycastTarget = false;
+
+        Image symbol = CreateUI("Symbol", box).gameObject.AddComponent<Image>();
+        symbol.sprite = knobSprite;
+        symbol.raycastTarget = false;
+        Place(symbol.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(40f, 0f), new Vector2(96f, 96f));
+
+        TextMeshProUGUI hint = CreateText("Hint", box, "Adjust until the symbol is barely visible", 26f, MutedColor, TextAlignmentOptions.Left);
+        Place(hint.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(170f, 0f), new Vector2(560f, 150f));
+
+        GammaPreview preview = box.gameObject.AddComponent<GammaPreview>();
+        SetRef(preview, "symbol", symbol);
+    }
 
     static SettingsTab BuildAudioTab(Transform pages)
     {
