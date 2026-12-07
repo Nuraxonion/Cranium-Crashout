@@ -97,7 +97,7 @@ public static class MenuPrefabBuilder
     /// Creates the prefab, or opens the existing one and rebuilds it (root and its components
     /// kept), then saves. Never touches an open scene.
     /// </summary>
-    static void BuildPrefab(string path, string rootName, System.Action<GameObject> build)
+    internal static void BuildPrefab(string path, string rootName, System.Action<GameObject> build, bool ui = true)
     {
         bool exists = AssetDatabase.LoadAssetAtPath<GameObject>(path) != null;
         Scene previewScene = default;
@@ -110,7 +110,7 @@ public static class MenuPrefabBuilder
         {
             // Built in a preview scene so no open scene is touched.
             previewScene = EditorSceneManager.NewPreviewScene();
-            root = new GameObject(rootName, typeof(RectTransform));
+            root = ui ? new GameObject(rootName, typeof(RectTransform)) : new GameObject(rootName);
             SceneManager.MoveGameObjectToScene(root, previewScene);
         }
 
@@ -141,7 +141,7 @@ public static class MenuPrefabBuilder
         }
     }
 
-    static void ClearChildren(GameObject root)
+    internal static void ClearChildren(GameObject root)
     {
         for (int i = root.transform.childCount - 1; i >= 0; i--)
         {
