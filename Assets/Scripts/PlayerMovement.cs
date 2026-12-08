@@ -1,6 +1,6 @@
 
 using UnityEngine;
-
+using System.Collections;
 /// <summary>
 /// Camera-relative movement with combat-aware rotation:
 /// free movement turns toward the walk direction; aiming the head, blocking and attacking
@@ -312,6 +312,19 @@ private void CheckInput(Vector3 input, bool blockHeld)
         _sprintToggled = false;
         _crouchToggled = false;
     }
+    public void IncreaseMovementSpeed(float amount, int duration) =>
+        StartCoroutine(IncreaseSpeed(amount, duration));
+
+    IEnumerator IncreaseSpeed(float amount, int duration)
+    {
+        walkSpeed*= amount;
+        runSpeed *= amount;
+        yield return new WaitForSeconds(duration);
+        walkSpeed /= amount;
+        runSpeed /= amount;
+    }
+  
+    
 
    
 }

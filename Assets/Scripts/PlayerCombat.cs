@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Collections;
 using UnityEngine;
 
 // player combat system (sword), third-person view
@@ -10,7 +11,7 @@ public class PlayerCombat : MonoBehaviour
     public float attackRange = 1.2f;
     public LayerMask enemyLayers; // enemy layer, so the player does not hit themselves
 
-    public int damage = 20;
+    public float damage = 20f;
     public float attackCooldown = 0.6f; // how long to wait between attacks
     public float comboResetTime = 1f;   // combo resets if you do not attack for this long
 
@@ -117,7 +118,7 @@ public class PlayerCombat : MonoBehaviour
                 targets.Add(hp);
             }
         }
-
+        
         DamageInfo info = new DamageInfo();
         // third hit in the combo is stronger
         info.amount = comboStep == 3 ? damage * 2 : damage;
@@ -132,6 +133,24 @@ public class PlayerCombat : MonoBehaviour
         }
 
         OnAttackResolved?.Invoke(attackPoint.position, attackRange, new List<Health>(targets));
+    }
+    public void IncreaseAttackSpeed(float amount, int duration) =>
+        StartCoroutine(ReduceAttackCD(amount, duration));
+
+    IEnumerator ReduceAttackCD(float amount, int duration)
+    {
+            attackCooldown /= amount;
+            yield return new WaitForSeconds(duration);
+            attackCooldown *= amount;
+    }
+    public void IncreaseDamage(float amount, int duration) =>
+        StartCoroutine(ReduceAttackCD(amount, duration));
+
+    IEnumerator BoostDamage(float amount, int duration)
+    {
+        damage *= amount;
+        yield return new WaitForSeconds(duration);
+        damage /= amount;
     }
 
     // draws the red attack sphere in the editor when the player is selected
