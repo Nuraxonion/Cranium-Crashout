@@ -432,6 +432,7 @@ public static class MenuPrefabBuilder
         ConfirmDialog confirm = CreateConfirmDialog(root.transform, menuButtonPrefab);
 
         SetRef(menu, "listPanel", listPanel);
+        SetRef(menu, "titleText", title);
         SetRef(menu, "scroll", scroll);
         SetRef(menu, "rowTemplate", rowTemplate);
         SetRef(menu, "backButton", back);
@@ -689,6 +690,239 @@ public static class MenuPrefabBuilder
         {
             SetLayerRecursive(child, layer);
         }
+    }
+
+    // ------------------------------------------------------------------ Main menu canvas
+
+    const string MainMenuCanvasPath = PrefabFolder + "/MainMenuCanvas.prefab";
+    const string CreditsRowPath = PrefabFolder + "/CreditsRow.prefab";
+    const string CreditsHeadingPath = PrefabFolder + "/CreditsSectionHeading.prefab";
+    const string CreditsDataPath = "Assets/ScriptableObject/UI/CreditsData.asset";
+    const float MainButtonWidth = 400f;
+
+    [MenuItem("Tools/Cranium Crashout/Build Main Menu Canvas")]
+    static void BuildMainMenuCanvas()
+    {
+        GameObject menuButtonPrefab = LoadShared();
+        if (menuButtonPrefab == null)
+        {
+            return;
+        }
+        GameObject settingsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+        GameObject loadGamePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(LoadGameMenuPath);
+        if (settingsPrefab == null || loadGamePrefab == null)
+        {
+            Debug.LogError(LogPrefix + "Run Build Settings Panel and Build Load Game Menu first.");
+            return;
+        }
+        var creditsRow = AssetDatabase.LoadAssetAtPath<CreditsRow>(CreditsRowPath);
+        var creditsHeading = AssetDatabase.LoadAssetAtPath<TextMeshProUGUI>(CreditsHeadingPath);
+        var creditsData = AssetDatabase.LoadAssetAtPath<CreditsData>(CreditsDataPath);
+        if (creditsRow == null || creditsData == null)
+        {
+            Debug.LogError(LogPrefix + "Credits assets missing (" + CreditsRowPath + ", " + CreditsDataPath + ").");
+            return;
+        }
+        BuildPrefab(MainMenuCanvasPath, "MainMenuCanvas", root =>
+            BuildMainMenuInto(root, menuButtonPrefab, settingsPrefab, loadGamePrefab, creditsRow, creditsHeading, creditsData));
+    }
+
+    // MainMenuCanvas (Canvas + MainMenu + PanelNavigator)
+    // ├ MenuRoot (MenuPanel): "Cranium" / "Crash-Out", divider, centered buttons, footer
+    // ├ SettingsPanel (nested prefab, inactive)
+    // ├ CreditsPanel (MenuPanel + CreditsPanel, inactive)
+    // └ LoadGameMenu (nested prefab; loads without asking)
+    static void BuildMainMenuInto(GameObject root, GameObject menuButtonPrefab, GameObject settingsPrefab,
+        GameObject loadGamePrefab, CreditsRow creditsRow, TextMeshProUGUI creditsHeading, CreditsData creditsData)
+    {
+        root.name = "MainMenuCanvas";
+        root.layer = LayerMask.NameToLayer("UI");
+        ClearChildren(root);
+
+        Canvas canvas = GetOrAdd<Canvas>(root);
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 0;
+        CanvasScaler scaler = GetOrAdd<CanvasScaler>(root);
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+        GetOrAdd<GraphicRaycaster>(root);
+        MainMenu mainMenu = GetOrAdd<MainMenu>(root);
+        PanelNavigator navigator = GetOrAdd<PanelNavigator>(root);
+
+        // Button page
+        RectTransform menuRoot = CreateUI("MenuRoot", root.transform);
+        Stretch(menuRoot);
+        MenuPanel rootPanel = menuRoot.gameObject.AddComponent<MenuPanel>();
+
+        TextMeshProUGUI title = CreateText("Title", menuRoot, "Cranium", 170f, TextColor, TextAlignmentOptions.Center);
+        if (titleFont != null) title.font = titleFont;
+        Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 340f), new Vector2(1200f, 190f));
+
+        TextMeshProUGUI subtitle = CreateText("Subtitle", menuRoot, "Crash-Out", 84f, TextColor, TextAlignmentOptions.Center);
+        if (titleFont != null) subtitle.font = titleFont;
+        Place(subtitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 232f), new Vector2(1200f, 110f));
+
+        Image divider = CreateUI("Divider", menuRoot).gameObject.AddComponent<Image>();
+        divider.color = new Color(1f, 0.69f, 0.28f, 0.8f);
+        divider.raycastTarget = false;
+        Place(divider.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 168f), new Vector2(260f, 3f));
+
+        RectTransform list = CreateUI("ButtonList", menuRoot);
+        Place(list, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0f, 130f), new Vector2(MainButtonWidth, 500f));
+        var listLayout = list.gameObject.AddComponent<VerticalLayoutGroup>();
+        listLayout.spacing = 6f;
+        listLayout.childAlignment = TextAnchor.UpperCenter;
+        listLayout.childControlWidth = false;
+        listLayout.childControlHeight = false;
+        listLayout.childForceExpandWidth = false;
+        listLayout.childForceExpandHeight = false;
+
+        Button continueButton = CreateMainButton(menuButtonPrefab, list, "BtnContinue", "Continue");
+        Button newGame = CreateMainButton(menuButtonPrefab, list, "BtnNewGame", "New Game");
+        Button loadGame = CreateMainButton(menuButtonPrefab, list, "BtnLoadGame", "Load Game");
+        Button settings = CreateMainButton(menuButtonPrefab, list, "BtnSettings", "Settings");
+        Button credits = CreateMainButton(menuButtonPrefab, list, "BtnCredits", "Credits");
+        Button quit = CreateMainButton(menuButtonPrefab, list, "BtnQuit", "Quit");
+        Button sandbox = CreateMainButton(menuButtonPrefab, list, "BtnSandbox", "Sandbox (dev)");
+
+        // Footer: version left, input hints centre, studio right.
+        RectTransform footer = CreateUI("Footer", menuRoot);
+        footer.anchorMin = new Vector2(0f, 0f);
+        footer.anchorMax = new Vector2(1f, 0f);
+        footer.pivot = new Vector2(0.5f, 0f);
+        footer.anchoredPosition = new Vector2(0f, 24f);
+        footer.sizeDelta = new Vector2(-80f, 40f);
+        TextMeshProUGUI version = CreateText("Version", footer, "v0.0.0", 22f, MutedColor, TextAlignmentOptions.Left);
+        Stretch(version.rectTransform);
+        TextMeshProUGUI hints = CreateText("Hints", footer, "", 22f, MutedColor, TextAlignmentOptions.Center);
+        Stretch(hints.rectTransform);
+        InputHints inputHints = hints.gameObject.AddComponent<InputHints>();
+        SetString(inputHints, "keyboardMouseText", "W/S  Navigate      Enter  Select      Esc  Back");
+        SetString(inputHints, "gamepadText", "D-Pad  Navigate      A  Select      B  Back");
+        hints.text = "W/S  Navigate      Enter  Select      Esc  Back";
+        TextMeshProUGUI studio = CreateText("Studio", footer, creditsData.studioName, 22f, MutedColor, TextAlignmentOptions.Right);
+        Stretch(studio.rectTransform);
+
+        SetRef(rootPanel, "firstSelected", continueButton);
+
+        // Settings: the same prefab as in the pause menu.
+        var settingsInstance = (GameObject)PrefabUtility.InstantiatePrefab(settingsPrefab, root.transform);
+        var settingsRect = (RectTransform)settingsInstance.transform;
+        Stretch(settingsRect);
+        settingsRect.localPosition = Vector3.zero;
+        settingsInstance.SetActive(false);
+
+        MenuPanel creditsPanel = CreateCreditsPanel(root.transform, menuButtonPrefab, navigator, creditsRow, creditsHeading, creditsData);
+
+        // Load Game: the same prefab as in the pause menu, but nothing to lose here: no question.
+        var loadGameInstance = (GameObject)PrefabUtility.InstantiatePrefab(loadGamePrefab, root.transform);
+        var loadGameRect = (RectTransform)loadGameInstance.transform;
+        Stretch(loadGameRect);
+        loadGameRect.localPosition = Vector3.zero;
+        LoadGameMenu loadGameMenu = loadGameInstance.GetComponent<LoadGameMenu>();
+        SetBool(loadGameMenu, "askBeforeLoading", false);
+
+        // Wiring
+        SetRef(navigator, "rootPanel", rootPanel);
+        SetRef(mainMenu, "navigator", navigator);
+        SetRef(mainMenu, "settingsPanel", settingsInstance.GetComponent<MenuPanel>());
+        SetRef(mainMenu, "creditsPanel", creditsPanel);
+        SetRef(mainMenu, "loadGameMenu", loadGameMenu);
+        SetRef(mainMenu, "continueButton", continueButton);
+        SetRef(mainMenu, "newGameButton", newGame);
+        SetRef(mainMenu, "loadGameButton", loadGame);
+        SetRef(mainMenu, "settingsButton", settings);
+        SetRef(mainMenu, "creditsButton", credits);
+        SetRef(mainMenu, "quitButton", quit);
+        SetRef(mainMenu, "sandboxButton", sandbox);
+        SetRef(mainMenu, "versionText", version);
+    }
+
+    // List button with a centred label (the skull marker stays on the left).
+    static Button CreateMainButton(GameObject prefab, Transform list, string name, string text)
+    {
+        Button button = CreateListButton(prefab, list, name, text);
+        var rect = (RectTransform)button.transform;
+        rect.sizeDelta = new Vector2(MainButtonWidth, rect.sizeDelta.y);
+        MenuButton look = button.GetComponent<MenuButton>();
+        if (look != null && look.Label != null)
+        {
+            look.Label.alignment = TextAlignmentOptions.Center;
+        }
+        return button;
+    }
+
+    // Same look as the old scene version: backdrop, "Credits", studio, generated rows, footer, Back.
+    static MenuPanel CreateCreditsPanel(Transform parent, GameObject menuButtonPrefab, PanelNavigator navigator,
+        CreditsRow creditsRow, TextMeshProUGUI creditsHeading, CreditsData creditsData)
+    {
+        RectTransform panelRect = CreateUI("CreditsPanel", parent);
+        Stretch(panelRect);
+        MenuPanel panel = panelRect.gameObject.AddComponent<MenuPanel>();
+        CreditsPanel credits = panelRect.gameObject.AddComponent<CreditsPanel>();
+
+        Image backdrop = CreateUI("Backdrop", panelRect).gameObject.AddComponent<Image>();
+        Stretch(backdrop.rectTransform);
+        backdrop.color = BackdropColor;
+
+        RectTransform content = CreateUI("Content", panelRect);
+        Place(content, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0f, 470f), new Vector2(1000f, 282f));
+        var layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
+        layout.spacing = 14f;
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = false;
+        content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        TextMeshProUGUI heading = CreateText("Heading", content, "Credits", 96f, TextColor, TextAlignmentOptions.Center);
+        if (titleFont != null) heading.font = titleFont;
+        heading.gameObject.AddComponent<LayoutElement>().preferredHeight = 100f;
+
+        TextMeshProUGUI subheading = CreateText("Subheading", content, creditsData.studioName, 36f, AmberColor, TextAlignmentOptions.Center);
+        subheading.gameObject.AddComponent<LayoutElement>().preferredHeight = 60f;
+
+        RectTransform rows = CreateUI("Rows", content);
+        var rowsLayout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
+        rowsLayout.spacing = 6f;
+        rowsLayout.childAlignment = TextAnchor.UpperCenter;
+        rowsLayout.childControlWidth = true;
+        rowsLayout.childControlHeight = true;
+        rowsLayout.childForceExpandWidth = false;
+        rowsLayout.childForceExpandHeight = false;
+
+        TextMeshProUGUI footer = CreateText("Footer", content, "", 24f, MutedColor, TextAlignmentOptions.Center);
+        footer.fontStyle = FontStyles.Italic;
+        footer.gameObject.AddComponent<LayoutElement>().preferredHeight = 70f;
+
+        Button back = CreateMenuButton(menuButtonPrefab, panelRect, "BtnBack", "Back", new Vector2(0f, 90f));
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(back.onClick, navigator.Back);
+
+        SetRef(panel, "firstSelected", back);
+        SetRef(credits, "data", creditsData);
+        SetRef(credits, "subheading", subheading);
+        SetRef(credits, "footer", footer);
+        SetRef(credits, "rowContainer", rows);
+        SetRef(credits, "rowPrefab", creditsRow);
+        SetRef(credits, "sectionHeadingPrefab", creditsHeading);
+        panelRect.gameObject.SetActive(false);
+        return panel;
+    }
+
+    static void SetBool(Object target, string field, bool value)
+    {
+        var so = new SerializedObject(target);
+        SerializedProperty property = so.FindProperty(field);
+        if (property == null)
+        {
+            Debug.LogError(LogPrefix + target.GetType().Name + " has no field '" + field + "'.");
+            return;
+        }
+        property.boolValue = value;
+        so.ApplyModifiedPropertiesWithoutUndo();
     }
 
     // ------------------------------------------------------------------ Controls layout overlay

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,6 +16,7 @@ using UnityEngine.UI;
 public class LoadGameMenu : MonoBehaviour
 {
     [SerializeField] private MenuPanel listPanel;
+    [SerializeField] private TMP_Text titleText;
     [SerializeField] private ScrollRect scroll;
     [Tooltip("Inactive row copied once per slot.")]
     [SerializeField] private SaveSlotRow rowTemplate;
@@ -30,6 +32,8 @@ public class LoadGameMenu : MonoBehaviour
     [SerializeField] private string loadQuestion = "Load \"{0}\"?\nUnsaved progress is lost.";
     [SerializeField] private string deleteQuestion = "Delete \"{0}\"?\nThis can't be undone.";
     [SerializeField] private string renameTitle = "Rename save";
+    [SerializeField] private string loadTitle = "Load Game";
+    [SerializeField] private string overwriteQuestion = "Overwrite \"{0}\"?\nThis save will be replaced.";
 
     [Tooltip("Space kept between a selected row and the list edge when scrolling to it.")]
     [SerializeField] private float scrollMargin = 12f;
@@ -37,11 +41,15 @@ public class LoadGameMenu : MonoBehaviour
     private readonly List<SaveSlotRow> rows = new List<SaveSlotRow>();
     private PanelNavigator navigator;
     private bool loading;
+    private Action<int> pickHandler; // set = "choose a slot to overwrite" mode
 
     /// <summary>Raised when a save starts loading (the owner menu stops taking input).</summary>
     public event Action LoadStarted;
 
     public bool IsOpen => listPanel != null && listPanel.IsOpen;
+
+    /// <summary>The name dialog, also used by the main menu for New Game.</summary>
+    public NameDialog NameDialog => nameDialog;
 
     private void Awake()
     {
@@ -68,7 +76,15 @@ public class LoadGameMenu : MonoBehaviour
     }
 
     /// <summary>Opens the page in place of the navigator's current panel.</summary>
-    public void Show(PanelNavigator owner)
+    public void Show(PanelNavigator owner) => Open(owner, loadTitle, null);
+
+    /// <summary>
+    /// Same list, but choosing a save asks "Overwrite?" and then calls <paramref name="picked"/> with
+    /// its slot (New Game when all slots are full). No action box.
+    /// </summary>
+    public void ShowPicker(PanelNavigator owner, string title, Action<int> picked) => Open(owner, title, picked);
+
+    private void Open(PanelNavigator owner, string title, Action<int> picked)
     {
         if (owner == null || listPanel == null || SaveManager.Instance == null)
         {
@@ -76,6 +92,11 @@ public class LoadGameMenu : MonoBehaviour
         }
         navigator = owner;
         loading = false;
+        pickHandler = picked;
+        if (titleText != null)
+        {
+            titleText.text = title;
+        }
         listPanel.SetInteractable(true);
         Refresh();
         if (scroll != null && scroll.content != null)
@@ -223,12 +244,25 @@ public class LoadGameMenu : MonoBehaviour
 
     internal void OnRowClicked(SaveSlotRow row)
     {
-        if (loading || navigator == null || actions == null || row.IsEmpty)
+        if (loading || navigator == null || row.IsEmpty || (actions == null && pickHandler == null))
         {
             return;
         }
         int slot = row.Slot;
         string title = row.Data != null ? row.Data.DisplayTitle : "Damaged save";
+        if (pickHandler != null)
+        {
+            Action<int> picked = pickHandler;
+            if (confirmDialog != null)
+            {
+                confirmDialog.Show(navigator, string.Format(overwriteQuestion, title), () => picked(slot));
+            }
+            else
+            {
+                picked(slot);
+            }
+            return;
+        }
         string details = row.Data != null ? SaveSlotRow.Details(row.Data) : "Slot " + slot.ToString("00");
         actions.Show(navigator, title, details, row.Data != null,
             () => AskLoad(slot, title),

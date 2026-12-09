@@ -537,6 +537,37 @@ public class SaveManager : MonoBehaviour
             $"{(checkpoint != null ? "'" + checkpoint.Id + "'" : "none (level start)")}, current slot {CurrentSlot}");
     }
 
+    [ContextMenu("Test: Fill all empty slots (copies of the newest save)")]
+    private void TestFillEmptySlots()
+    {
+        SaveData newest = FindNewest();
+        if (newest == null)
+        {
+            Debug.Log("Fill empty slots: make one save first.");
+            return;
+        }
+        byte[] picture = ReadPictureBytes(newest.slot);
+        int filled = 0;
+        for (int slot = 1; slot <= SaveFileStore.SlotCount; slot++)
+        {
+            if (SaveFileStore.Exists(slot))
+            {
+                continue;
+            }
+            SaveData copy = JsonUtility.FromJson<SaveData>(JsonUtility.ToJson(newest));
+            copy.slot = slot;
+            copy.name = "Filler " + slot.ToString("00");
+            // Older than the real save, so Continue still picks the real one.
+            copy.savedAtUtc = DateTime.UtcNow.AddDays(-1).AddMinutes(slot).ToString("o");
+            if (SaveFileStore.Write(copy, picture))
+            {
+                filled++;
+            }
+        }
+        SlotsChanged?.Invoke();
+        Debug.Log($"Fill empty slots: {filled} filler saves written.");
+    }
+
     [ContextMenu("Test: Log playtime")]
     private void TestLogPlaytime() =>
         Debug.Log($"Playtime {SaveData.FormatPlaytime(playtime.Seconds)} ({playtime.Seconds:0.0} s), counting now: {PlaytimeTracker.IsCounting}");
