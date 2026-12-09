@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 466adc061235d7f458919136d0f9f7bd, type: 3}
   m_Name: AttackSpeedCrystal
   m_EditorClassIdentifier: Assembly-CSharp::AttackSpeedCrystal
-  itemName: 
+  itemName: Attack Speed Crystal
   icon: {fileID: 0}
-  modelPrefab: {fileID: 0}
+  modelPrefab: {fileID: 6573642330448028849, guid: 3a7d87d92a1002b44a096daecfc3be67, type: 3}
   multplier: 1.2
   duration: 4

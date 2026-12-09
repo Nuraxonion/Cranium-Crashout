@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c4964de9e06b4d4419d4c4df445ff7fd, type: 3}
   m_Name: RegenCrystal
   m_EditorClassIdentifier: Assembly-CSharp::RegenCrystal
-  itemName: 
+  itemName: Regen Crystal
   icon: {fileID: 0}
-  modelPrefab: {fileID: 0}
+  modelPrefab: {fileID: 6573642330448028849, guid: e3199c90470718f4b96a4e8edff62801, type: 3}
   healPerTick: 5
   tickInterval: 1
   tickCount: 7

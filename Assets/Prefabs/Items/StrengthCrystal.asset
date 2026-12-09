@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6af58569fd8d8aa458e7722471128e6c, type: 3}
   m_Name: StrengthCrystal
   m_EditorClassIdentifier: Assembly-CSharp::StrengthCrystal
-  itemName: 
+  itemName: Strength Crystal
   icon: {fileID: 0}
-  modelPrefab: {fileID: 0}
+  modelPrefab: {fileID: 6573642330448028849, guid: 36481e4cac0890c4e9170dba163b722f, type: 3}
   multplier: 1.3
   duration: 5
