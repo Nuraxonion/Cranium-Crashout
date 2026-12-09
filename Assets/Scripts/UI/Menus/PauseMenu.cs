@@ -9,7 +9,8 @@ using UnityEngine.UI;
 ///
 /// - Esc / B: back one level (Settings → pause list); on the pause list it resumes.
 /// - Start: closes everything from any depth and resumes (settings still get saved).
-/// - Restart level, Main menu and Quit ask for confirmation first.
+/// - Save writes the current slot (only possible in a saved game, not in the test level).
+/// - Reload checkpoint, Main menu and Quit ask for confirmation first.
 /// </summary>
 public class PauseMenu : MonoBehaviour
 {
@@ -18,22 +19,27 @@ public class PauseMenu : MonoBehaviour
     [SerializeField] private PanelNavigator navigator;
     [SerializeField] private MenuPanel settingsPanel;
     [SerializeField] private ConfirmDialog confirmDialog;
+    [Tooltip("\"Game saved\" message next to the buttons.")]
+    [SerializeField] private SaveToast saveToast;
 
     [Header("Buttons")]
     [SerializeField] private Button resumeButton;
-    [Tooltip("Hidden until RespawnManager offers a public respawn call (skipped step 12).")]
+    [Tooltip("Saves into the current slot. Not selectable when there is no slot or the level can't be saved.")]
+    [SerializeField] private Button saveButton;
+    [Tooltip("Loads the current slot's last save again (= the last checkpoint). Without a save: restarts the level.")]
     [SerializeField] private Button reloadCheckpointButton;
-    [SerializeField] private Button restartButton;
     [SerializeField] private Button settingsButton;
     [Tooltip("Opens the controls overview (ControlsLayoutOverlay on Systems).")]
     [SerializeField] private Button controlsButton;
     [SerializeField] private Button mainMenuButton;
     [SerializeField] private Button quitButton;
 
-    [Header("Questions")]
-    [SerializeField] private string restartQuestion = "Restart the level?\nProgress since the level started is lost.";
+    [Header("Texts")]
+    [SerializeField] private string reloadQuestion = "Reload the last checkpoint?\nProgress since the last save will be lost.";
     [SerializeField] private string mainMenuQuestion = "Return to the main menu?\nUnsaved progress is lost.";
     [SerializeField] private string quitQuestion = "Quit the game?\nUnsaved progress is lost.";
+    [SerializeField] private string savedMessage = "Game saved";
+    [SerializeField] private string saveFailedMessage = "Saving failed";
 
     private int shownFrame = -1;
     private bool leaving;
@@ -41,18 +47,12 @@ public class PauseMenu : MonoBehaviour
     private void Awake()
     {
         AddListener(resumeButton, Resume);
-        AddListener(restartButton, AskRestart);
+        AddListener(saveButton, SaveGame);
+        AddListener(reloadCheckpointButton, AskReloadCheckpoint);
         AddListener(settingsButton, OpenSettings);
         AddListener(controlsButton, OpenControls);
         AddListener(mainMenuButton, AskMainMenu);
         AddListener(quitButton, AskQuit);
-
-        // TODO (step 12, skipped): "Reload checkpoint" needs a public respawn method on
-        // RespawnManager, which belongs to another developer. Until then the button stays hidden.
-        if (reloadCheckpointButton != null)
-        {
-            reloadCheckpointButton.gameObject.SetActive(false);
-        }
 
         if (menuRoot != null)
         {
@@ -105,6 +105,7 @@ public class PauseMenu : MonoBehaviour
         {
             navigator.RootPanel.SetInteractable(true);
         }
+        RefreshSaveButton();
         // The navigator selects Resume when it gets enabled.
         menuRoot.SetActive(true);
     }
@@ -155,7 +156,47 @@ public class PauseMenu : MonoBehaviour
         }
     }
 
-    private void AskRestart() => Ask(restartQuestion, () => LoadScene(SceneLoader.ActiveSceneName));
+    // Save is only selectable when the current game has a slot and the level can be saved.
+    private void RefreshSaveButton()
+    {
+        if (saveButton != null)
+        {
+            saveButton.interactable = SaveManager.Instance != null && SaveManager.Instance.CanSave;
+        }
+    }
+
+    private void SaveGame()
+    {
+        if (leaving || SaveManager.Instance == null)
+        {
+            return;
+        }
+        bool saved = SaveManager.Instance.SaveNow("manual");
+        if (saveToast != null)
+        {
+            saveToast.Show(saved ? savedMessage : saveFailedMessage);
+        }
+    }
+
+    private void AskReloadCheckpoint() => Ask(reloadQuestion, ReloadCheckpoint);
+
+    private void ReloadCheckpoint()
+    {
+        if (leaving || SaveManager.Instance == null || !SaveManager.Instance.CanLoad)
+        {
+            return;
+        }
+        // No more input to the menu while the loading screen fades in over it.
+        if (navigator != null && navigator.RootPanel != null)
+        {
+            navigator.RootPanel.SetInteractable(false);
+        }
+        leaving = SaveManager.Instance.ReloadCurrent();
+        if (!leaving && navigator != null && navigator.RootPanel != null)
+        {
+            navigator.RootPanel.SetInteractable(true);
+        }
+    }
 
     private void AskMainMenu() => Ask(mainMenuQuestion, () => LoadScene(SceneNames.MainMenu));
 

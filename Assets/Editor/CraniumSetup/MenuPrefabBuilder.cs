@@ -208,8 +208,8 @@ public static class MenuPrefabBuilder
         listLayout.childForceExpandHeight = false;
 
         Button resume = CreateListButton(menuButtonPrefab, list, "BtnResume", "Resume");
+        Button save = CreateListButton(menuButtonPrefab, list, "BtnSave", "Save");
         Button reloadCheckpoint = CreateListButton(menuButtonPrefab, list, "BtnReloadCheckpoint", "Reload checkpoint");
-        Button restart = CreateListButton(menuButtonPrefab, list, "BtnRestart", "Restart level");
         Button settings = CreateListButton(menuButtonPrefab, list, "BtnSettings", "Settings");
         Button controls = CreateListButton(menuButtonPrefab, list, "BtnControls", "Controls");
         Button mainMenu = CreateListButton(menuButtonPrefab, list, "BtnMainMenu", "Main menu");
@@ -223,6 +223,9 @@ public static class MenuPrefabBuilder
         hints.text = "W/S  Select      Enter  Confirm      Esc  Resume";
 
         SetRef(rootPanel, "firstSelected", resume);
+
+        // "Game saved", right of the Save button (second row of the list).
+        SaveToast toast = CreateSaveToast(pauseRoot, new Vector2(700f, 200f - 64f - 6f - 32f));
 
         // Settings: the same prefab as in the main menu.
         var settingsInstance = (GameObject)PrefabUtility.InstantiatePrefab(settingsPrefab, menu);
@@ -239,9 +242,10 @@ public static class MenuPrefabBuilder
         SetRef(pauseMenu, "navigator", navigator);
         SetRef(pauseMenu, "settingsPanel", settingsInstance.GetComponent<MenuPanel>());
         SetRef(pauseMenu, "confirmDialog", dialog);
+        SetRef(pauseMenu, "saveToast", toast);
         SetRef(pauseMenu, "resumeButton", resume);
+        SetRef(pauseMenu, "saveButton", save);
         SetRef(pauseMenu, "reloadCheckpointButton", reloadCheckpoint);
-        SetRef(pauseMenu, "restartButton", restart);
         SetRef(pauseMenu, "settingsButton", settings);
         SetRef(pauseMenu, "controlsButton", controls);
         SetRef(pauseMenu, "mainMenuButton", mainMenu);
@@ -249,6 +253,47 @@ public static class MenuPrefabBuilder
 
         // Hidden until paused (PauseMenu also does this in Awake).
         menu.gameObject.SetActive(false);
+
+        // Outside "Menu", so it shows during gameplay (autosaves).
+        CreateSaveIndicator(root.transform);
+    }
+
+    static SaveToast CreateSaveToast(Transform parent, Vector2 position)
+    {
+        RectTransform rect = CreateUI("SaveToast", parent);
+        Place(rect, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), position, new Vector2(400f, 50f));
+        rect.gameObject.AddComponent<CanvasGroup>().alpha = 0f;
+        TextMeshProUGUI text = CreateText("Text", rect, "Game saved", LabelSize, AmberColor, TextAlignmentOptions.Left);
+        Stretch(text.rectTransform);
+        SaveToast toast = rect.gameObject.AddComponent<SaveToast>();
+        SetRef(toast, "text", text);
+        return toast;
+    }
+
+    // Bottom-right "Saving…" with a rolling placeholder skull.
+    static void CreateSaveIndicator(Transform parent)
+    {
+        RectTransform rect = CreateUI("SaveIndicator", parent);
+        Place(rect, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-50f, 40f), new Vector2(300f, 60f));
+        CanvasGroup group = rect.gameObject.AddComponent<CanvasGroup>();
+        group.alpha = 0f;
+        group.blocksRaycasts = false;
+        group.interactable = false;
+
+        TextMeshProUGUI text = CreateText("Text", rect, "Saving...", 28f, TextColor, TextAlignmentOptions.Right);
+        text.rectTransform.anchorMin = new Vector2(0f, 0f);
+        text.rectTransform.anchorMax = new Vector2(1f, 1f);
+        text.rectTransform.offsetMin = Vector2.zero;
+        text.rectTransform.offsetMax = new Vector2(-64f, 0f);
+
+        Image skull = CreateUI("Skull", rect).gameObject.AddComponent<Image>();
+        skull.sprite = knobSprite;
+        skull.color = AmberColor;
+        skull.raycastTarget = false;
+        Place(skull.rectTransform, new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-24f, 0f), new Vector2(40f, 40f));
+
+        SaveIndicator indicator = rect.gameObject.AddComponent<SaveIndicator>();
+        SetRef(indicator, "skull", skull.rectTransform);
     }
 
     static Button CreateListButton(GameObject prefab, Transform list, string name, string text)
