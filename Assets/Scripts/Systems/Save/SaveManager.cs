@@ -182,6 +182,37 @@ public class SaveManager : MonoBehaviour
         return newest != null && Load(newest.slot);
     }
 
+    /// <summary>
+    /// The current level is finished (<see cref="LevelExit"/>). Goes straight to the next level and saves
+    /// at its start once it has loaded. After the last level: saves where the player finished and
+    /// returns to the main menu. Without a slot (Play pressed in a level) it only changes scene.
+    /// </summary>
+    public bool FinishLevel()
+    {
+        if (!CanLoad)
+        {
+            return false;
+        }
+        string current = SceneLoader.ActiveSceneName;
+        bool saving = HasCurrentSlot && IsSaveableScene(current);
+        string next = SceneNames.NextLevel(current);
+        if (next != null)
+        {
+            Debug.Log($"SaveManager: '{current}' finished, continuing with '{next}'.");
+            BeginLoad(next, "", saving ? "level start" : null);
+            return true;
+        }
+
+        Debug.Log($"SaveManager: '{current}' finished; it was the last level, back to the main menu.");
+        if (saving)
+        {
+            Save("level finished");
+        }
+        autosaveRequested = false;
+        SceneLoader.Instance.Load(SceneNames.MainMenu);
+        return true;
+    }
+
     private bool LoadSlot(int slot, bool keepPlaytime)
     {
         if (!CanLoad)
@@ -528,6 +559,9 @@ public class SaveManager : MonoBehaviour
 
     [ContextMenu("Test: Continue (newest save)")]
     private void TestContinue() => Debug.Log("Continue: " + ContinueNewest());
+
+    [ContextMenu("Test: Finish level (as if a LevelExit was reached)")]
+    private void TestFinishLevel() => Debug.Log("Finish level: " + FinishLevel());
 
     [ContextMenu("Test: Log current checkpoint")]
     private void TestLogCheckpoint()
