@@ -10,7 +10,23 @@ public class Checkpoint : MonoBehaviour
     [Tooltip("Where (and facing which way) the player respawns. Falls back to this checkpoint's own transform if empty.")]
     [SerializeField] private Transform respawnLocation;
 
+    [Tooltip("Optional unique name the save system stores (e.g. \"Hall_2\"). Empty = the object's path in the Hierarchy, which changes if the object is renamed or moved.")]
+    [SerializeField] private string checkpointId;
+
     public int CheckPointLevel => checkPointLevel;
+
+    /// <summary>Identifies this checkpoint in save files: the Checkpoint Id field, or the Hierarchy path.</summary>
+    public string Id => !string.IsNullOrWhiteSpace(checkpointId) ? checkpointId.Trim() : HierarchyPath(transform);
+
+    static string HierarchyPath(Transform t)
+    {
+        string path = t.name;
+        for (Transform parent = t.parent; parent != null; parent = parent.parent)
+        {
+            path = parent.name + "/" + path;
+        }
+        return path;
+    }
 
     /// <summary>The respawn point, or this checkpoint itself if none is assigned.</summary>
     public Transform RespawnLocation => respawnLocation != null ? respawnLocation : transform;

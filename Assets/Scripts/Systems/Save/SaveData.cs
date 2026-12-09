@@ -1,0 +1,61 @@
+using System;
+using System.Globalization;
+
+/// <summary>
+/// Content of one save slot, stored as JSON (see <see cref="SaveFileStore"/>).
+/// Only where the player continues is saved, never world state: loading starts the level again
+/// at the saved checkpoint, with enemies and puzzles reset.
+///
+/// Add new fields with a default value and raise <see cref="CurrentFormatVersion"/> when old
+/// files need converting; <see cref="formatVersion"/> tells which version a file was written with.
+/// </summary>
+[Serializable]
+public class SaveData
+{
+    public const int CurrentFormatVersion = 1;
+
+    public int formatVersion = CurrentFormatVersion;
+    /// <summary>1..<see cref="SaveFileStore.SlotCount"/>.</summary>
+    public int slot;
+    /// <summary>Player-given name; empty = show the save date and time instead.</summary>
+    public string name = "";
+    /// <summary>Scene name of the level, e.g. "Level 1".</summary>
+    public string scene = "";
+    /// <summary>Checkpoint to continue at; empty = the level start.</summary>
+    public string checkpointId = "";
+    /// <summary>Time actually played (not paused, not loading), in seconds.</summary>
+    public double playtimeSeconds;
+    /// <summary>When it was saved, ISO 8601 in UTC (e.g. 2026-12-09T14:32:10.0000000Z).</summary>
+    public string savedAtUtc = "";
+    /// <summary>File name of the screenshot next to the JSON file; empty = none.</summary>
+    public string screenshot = "";
+    /// <summary>Application.version of the build that wrote it.</summary>
+    public string gameVersion = "";
+
+    /// <summary>Save time in the player's local time zone (DateTime.MinValue if unreadable).</summary>
+    public DateTime SavedAtLocal
+    {
+        get
+        {
+            return DateTime.TryParse(savedAtUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime time)
+                ? time.ToLocalTime()
+                : DateTime.MinValue;
+        }
+    }
+
+    /// <summary>The name, or the date and time when no name was given.</summary>
+    public string DisplayTitle => string.IsNullOrWhiteSpace(name) ? FormatDate(SavedAtLocal) : name.Trim();
+
+    /// <summary>"09.12.2026 15:32".</summary>
+    public static string FormatDate(DateTime time)
+    {
+        return time == DateTime.MinValue ? "-" : time.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>"0:30:34" (hours:minutes:seconds).</summary>
+    public static string FormatPlaytime(double seconds)
+    {
+        TimeSpan span = TimeSpan.FromSeconds(Math.Max(0d, seconds));
+        return ((int)span.TotalHours).ToString(CultureInfo.InvariantCulture) + span.ToString(@"\:mm\:ss", CultureInfo.InvariantCulture);
+    }
+}
