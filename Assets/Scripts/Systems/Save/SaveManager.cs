@@ -460,7 +460,10 @@ public class SaveManager : MonoBehaviour
         }
     }
 
-    /// <summary>Trimmed, at most 32 characters, no line breaks.</summary>
+    /// <summary>Longest save name.</summary>
+    public const int MaxNameLength = 32;
+
+    /// <summary>Trimmed, at most <see cref="MaxNameLength"/> characters, no line breaks.</summary>
     public static string CleanName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -468,7 +471,7 @@ public class SaveManager : MonoBehaviour
             return "";
         }
         string clean = name.Replace('\n', ' ').Replace('\r', ' ').Trim();
-        return clean.Length > 32 ? clean.Substring(0, 32).TrimEnd() : clean;
+        return clean.Length > MaxNameLength ? clean.Substring(0, MaxNameLength).TrimEnd() : clean;
     }
 
     // ------------------------------------------------------------------ Tests (Inspector menu)

@@ -10,6 +10,7 @@ using UnityEngine.UI;
 /// - Esc / B: back one level (Settings → pause list); on the pause list it resumes.
 /// - Start: closes everything from any depth and resumes (settings still get saved).
 /// - Save writes the current slot (only possible in a saved game, not in the test level).
+/// - Load game opens the Load Game page (loading a save asks first).
 /// - Reload checkpoint, Main menu and Quit ask for confirmation first.
 /// </summary>
 public class PauseMenu : MonoBehaviour
@@ -21,11 +22,14 @@ public class PauseMenu : MonoBehaviour
     [SerializeField] private ConfirmDialog confirmDialog;
     [Tooltip("\"Game saved\" message next to the buttons.")]
     [SerializeField] private SaveToast saveToast;
+    [Tooltip("The Load Game page (nested LoadGameMenu prefab).")]
+    [SerializeField] private LoadGameMenu loadGameMenu;
 
     [Header("Buttons")]
     [SerializeField] private Button resumeButton;
     [Tooltip("Saves into the current slot. Not selectable when there is no slot or the level can't be saved.")]
     [SerializeField] private Button saveButton;
+    [SerializeField] private Button loadGameButton;
     [Tooltip("Loads the current slot's last save again (= the last checkpoint). Without a save: restarts the level.")]
     [SerializeField] private Button reloadCheckpointButton;
     [SerializeField] private Button settingsButton;
@@ -48,6 +52,7 @@ public class PauseMenu : MonoBehaviour
     {
         AddListener(resumeButton, Resume);
         AddListener(saveButton, SaveGame);
+        AddListener(loadGameButton, OpenLoadGame);
         AddListener(reloadCheckpointButton, AskReloadCheckpoint);
         AddListener(settingsButton, OpenSettings);
         AddListener(controlsButton, OpenControls);
@@ -64,6 +69,12 @@ public class PauseMenu : MonoBehaviour
     {
         PauseController.Paused += Show;
         PauseController.Resumed += Hide;
+        // Deleting the current save on the Load Game page makes Save unusable.
+        SaveManager.SlotsChanged += RefreshSaveButton;
+        if (loadGameMenu != null)
+        {
+            loadGameMenu.LoadStarted += OnLoadStarted;
+        }
         if (navigator != null)
         {
             navigator.RootBackRequested += Resume;
@@ -74,6 +85,11 @@ public class PauseMenu : MonoBehaviour
     {
         PauseController.Paused -= Show;
         PauseController.Resumed -= Hide;
+        SaveManager.SlotsChanged -= RefreshSaveButton;
+        if (loadGameMenu != null)
+        {
+            loadGameMenu.LoadStarted -= OnLoadStarted;
+        }
         if (navigator != null)
         {
             navigator.RootBackRequested -= Resume;
@@ -147,6 +163,17 @@ public class PauseMenu : MonoBehaviour
             navigator.Open(settingsPanel);
         }
     }
+
+    private void OpenLoadGame()
+    {
+        if (!leaving && navigator != null && loadGameMenu != null)
+        {
+            loadGameMenu.Show(navigator);
+        }
+    }
+
+    // A save from the Load Game page is loading: the menu takes no more input.
+    private void OnLoadStarted() => leaving = true;
 
     private void OpenControls()
     {

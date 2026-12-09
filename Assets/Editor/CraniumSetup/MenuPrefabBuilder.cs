@@ -66,7 +66,13 @@ public static class MenuPrefabBuilder
             Debug.LogError(LogPrefix + "Run Build Settings Panel first (" + PrefabPath + " is missing).");
             return;
         }
-        BuildPrefab(PauseMenuPath, "PauseMenu", root => BuildPauseMenuInto(root, menuButtonPrefab, settingsPrefab));
+        GameObject loadGamePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(LoadGameMenuPath);
+        if (loadGamePrefab == null)
+        {
+            Debug.LogError(LogPrefix + "Run Build Load Game Menu first (" + LoadGameMenuPath + " is missing).");
+            return;
+        }
+        BuildPrefab(PauseMenuPath, "PauseMenu", root => BuildPauseMenuInto(root, menuButtonPrefab, settingsPrefab, loadGamePrefab));
     }
 
     /// <summary>Loads what every builder needs. Returns the MenuButton prefab, or null on error.</summary>
@@ -162,8 +168,9 @@ public static class MenuPrefabBuilder
     // └ Menu (PanelNavigator; inactive until paused)
     //    ├ Dim, PauseRoot (MenuPanel: title, buttons, hints)
     //    ├ SettingsPanel (nested prefab, inactive)
+    //    ├ LoadGameMenu (nested prefab; its panels inactive)
     //    └ ConfirmDialog (MenuPanel + ConfirmDialog, inactive)
-    static void BuildPauseMenuInto(GameObject root, GameObject menuButtonPrefab, GameObject settingsPrefab)
+    static void BuildPauseMenuInto(GameObject root, GameObject menuButtonPrefab, GameObject settingsPrefab, GameObject loadGamePrefab)
     {
         root.name = "PauseMenu";
         root.layer = LayerMask.NameToLayer("UI");
@@ -209,6 +216,7 @@ public static class MenuPrefabBuilder
 
         Button resume = CreateListButton(menuButtonPrefab, list, "BtnResume", "Resume");
         Button save = CreateListButton(menuButtonPrefab, list, "BtnSave", "Save");
+        Button loadGame = CreateListButton(menuButtonPrefab, list, "BtnLoadGame", "Load game");
         Button reloadCheckpoint = CreateListButton(menuButtonPrefab, list, "BtnReloadCheckpoint", "Reload checkpoint");
         Button settings = CreateListButton(menuButtonPrefab, list, "BtnSettings", "Settings");
         Button controls = CreateListButton(menuButtonPrefab, list, "BtnControls", "Controls");
@@ -234,6 +242,12 @@ public static class MenuPrefabBuilder
         settingsRect.localPosition = Vector3.zero;
         settingsInstance.SetActive(false);
 
+        // Load Game: the same prefab as in the main menu; asks before leaving the running game.
+        var loadGameInstance = (GameObject)PrefabUtility.InstantiatePrefab(loadGamePrefab, menu);
+        var loadGameRect = (RectTransform)loadGameInstance.transform;
+        Stretch(loadGameRect);
+        loadGameRect.localPosition = Vector3.zero;
+
         ConfirmDialog dialog = CreateConfirmDialog(menu, menuButtonPrefab);
 
         // Wiring
@@ -243,8 +257,10 @@ public static class MenuPrefabBuilder
         SetRef(pauseMenu, "settingsPanel", settingsInstance.GetComponent<MenuPanel>());
         SetRef(pauseMenu, "confirmDialog", dialog);
         SetRef(pauseMenu, "saveToast", toast);
+        SetRef(pauseMenu, "loadGameMenu", loadGameInstance.GetComponent<LoadGameMenu>());
         SetRef(pauseMenu, "resumeButton", resume);
         SetRef(pauseMenu, "saveButton", save);
+        SetRef(pauseMenu, "loadGameButton", loadGame);
         SetRef(pauseMenu, "reloadCheckpointButton", reloadCheckpoint);
         SetRef(pauseMenu, "settingsButton", settings);
         SetRef(pauseMenu, "controlsButton", controls);
@@ -357,6 +373,322 @@ public static class MenuPrefabBuilder
         Button button = instance.GetComponent<Button>();
         button.navigation = new Navigation { mode = Navigation.Mode.Automatic };
         return button;
+    }
+
+    // ------------------------------------------------------------------ Load Game page
+
+    const string LoadGameMenuPath = PrefabFolder + "/LoadGameMenu.prefab";
+    const float SlotRowHeight = 112f;
+
+    [MenuItem("Tools/Cranium Crashout/Build Load Game Menu")]
+    static void BuildLoadGameMenu()
+    {
+        GameObject menuButtonPrefab = LoadShared();
+        if (menuButtonPrefab == null)
+        {
+            return;
+        }
+        BuildPrefab(LoadGameMenuPath, "LoadGameMenu", root => BuildLoadGameMenuInto(root, menuButtonPrefab));
+    }
+
+    // LoadGameMenu (LoadGameMenu, always active; no Canvas: lives inside a menu canvas)
+    // ├ List (MenuPanel, inactive): title, scroll list with RowTemplate, Back, hints
+    // ├ SlotActions (MenuPanel + SaveSlotActions, inactive)
+    // ├ NameDialog (MenuPanel + NameDialog, inactive)
+    // └ ConfirmDialog (MenuPanel + ConfirmDialog, inactive)
+    static void BuildLoadGameMenuInto(GameObject root, GameObject menuButtonPrefab)
+    {
+        root.name = "LoadGameMenu";
+        root.layer = LayerMask.NameToLayer("UI");
+        ClearChildren(root);
+        Stretch((RectTransform)root.transform);
+        LoadGameMenu menu = GetOrAdd<LoadGameMenu>(root);
+
+        // List page
+        RectTransform list = CreateUI("List", root.transform);
+        Stretch(list);
+        MenuPanel listPanel = list.gameObject.AddComponent<MenuPanel>();
+
+        TextMeshProUGUI title = CreateText("Title", list, "Load Game", 90f, TextColor, TextAlignmentOptions.Center);
+        if (titleFont != null) title.font = titleFont;
+        Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(1200f, 130f));
+
+        ScrollRect scroll = CreateSlotList(list, out SaveSlotRow rowTemplate);
+
+        Button back = CreateMenuButton(menuButtonPrefab, list, "BtnBack", "Back", new Vector2(0f, 110f));
+
+        TextMeshProUGUI hints = CreateText("Hints", list, "", 24f, MutedColor, TextAlignmentOptions.Center);
+        Place(hints.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(1600f, 40f));
+        InputHints inputHints = hints.gameObject.AddComponent<InputHints>();
+        SetString(inputHints, "keyboardMouseText", "W/S  Select      Enter  Choose      Esc  Back");
+        SetString(inputHints, "gamepadText", "D-Pad  Select      A  Choose      B  Back");
+        hints.text = "W/S  Select      Enter  Choose      Esc  Back";
+
+        SetRef(listPanel, "firstSelected", back);
+        list.gameObject.SetActive(false);
+
+        SaveSlotActions actions = CreateSlotActions(root.transform, menuButtonPrefab);
+        NameDialog nameDialog = CreateNameDialog(root.transform, menuButtonPrefab);
+        ConfirmDialog confirm = CreateConfirmDialog(root.transform, menuButtonPrefab);
+
+        SetRef(menu, "listPanel", listPanel);
+        SetRef(menu, "scroll", scroll);
+        SetRef(menu, "rowTemplate", rowTemplate);
+        SetRef(menu, "backButton", back);
+        SetRef(menu, "actions", actions);
+        SetRef(menu, "nameDialog", nameDialog);
+        SetRef(menu, "confirmDialog", confirm);
+    }
+
+    static ScrollRect CreateSlotList(RectTransform parent, out SaveSlotRow rowTemplate)
+    {
+        RectTransform scrollRoot = CreateUI("SlotList", parent);
+        Place(scrollRoot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(1220f, 700f));
+        var scroll = scrollRoot.gameObject.AddComponent<ScrollRect>();
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.inertia = false;
+        scroll.scrollSensitivity = 40f;
+
+        RectTransform viewport = CreateUI("Viewport", scrollRoot);
+        viewport.anchorMin = Vector2.zero;
+        viewport.anchorMax = Vector2.one;
+        viewport.pivot = new Vector2(0.5f, 0.5f);
+        viewport.offsetMin = Vector2.zero;
+        viewport.offsetMax = new Vector2(-28f, 0f); // room for the scrollbar
+        viewport.gameObject.AddComponent<RectMask2D>();
+        // Invisible hit area so the mouse wheel scrolls anywhere over the list.
+        viewport.gameObject.AddComponent<Image>().color = Invisible;
+
+        RectTransform content = CreateUI("Content", viewport);
+        content.anchorMin = new Vector2(0f, 1f);
+        content.anchorMax = new Vector2(1f, 1f);
+        content.pivot = new Vector2(0.5f, 1f);
+        content.anchoredPosition = Vector2.zero;
+        content.sizeDelta = Vector2.zero;
+        var layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
+        layout.spacing = 8f;
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+        content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        // Thin scrollbar on the right (mouse); keyboard / gamepad scroll by selecting rows.
+        RectTransform bar = CreateUI("Scrollbar", scrollRoot);
+        bar.anchorMin = new Vector2(1f, 0f);
+        bar.anchorMax = new Vector2(1f, 1f);
+        bar.pivot = new Vector2(1f, 0.5f);
+        bar.anchoredPosition = Vector2.zero;
+        bar.sizeDelta = new Vector2(12f, 0f);
+        bar.gameObject.AddComponent<Image>().color = TrackColor;
+        Scrollbar scrollbar = bar.gameObject.AddComponent<Scrollbar>();
+        scrollbar.direction = Scrollbar.Direction.BottomToTop;
+        scrollbar.navigation = new Navigation { mode = Navigation.Mode.None };
+        RectTransform slidingArea = CreateUI("SlidingArea", bar);
+        Stretch(slidingArea);
+        Image handle = CreateUI("Handle", slidingArea).gameObject.AddComponent<Image>();
+        Stretch(handle.rectTransform);
+        handle.color = MutedColor;
+        scrollbar.handleRect = handle.rectTransform;
+        scrollbar.targetGraphic = handle;
+
+        scroll.viewport = viewport;
+        scroll.content = content;
+        scroll.verticalScrollbar = scrollbar;
+        scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+
+        rowTemplate = CreateSlotRow(content);
+        rowTemplate.gameObject.SetActive(false);
+        return scroll;
+    }
+
+    // RowTemplate: background (tinted by the Button), picture, name, details, slot number.
+    static SaveSlotRow CreateSlotRow(Transform parent)
+    {
+        RectTransform row = CreateUI("RowTemplate", parent);
+        row.gameObject.AddComponent<LayoutElement>().preferredHeight = SlotRowHeight;
+        Image background = row.gameObject.AddComponent<Image>();
+        background.color = Color.white;
+
+        Button button = row.gameObject.AddComponent<Button>();
+        button.targetGraphic = background;
+        button.transition = Selectable.Transition.ColorTint;
+        button.colors = new ColorBlock
+        {
+            normalColor = new Color(0.11f, 0.10f, 0.09f, 0.85f),
+            highlightedColor = new Color(0.30f, 0.22f, 0.12f, 0.95f),
+            pressedColor = new Color(0.42f, 0.30f, 0.15f, 1f),
+            selectedColor = new Color(0.30f, 0.22f, 0.12f, 0.95f),
+            disabledColor = new Color(0.08f, 0.075f, 0.07f, 0.55f),
+            colorMultiplier = 1f,
+            fadeDuration = 0.08f,
+        };
+
+        RawImage picture = CreateUI("Picture", row).gameObject.AddComponent<RawImage>();
+        picture.raycastTarget = false;
+        Place(picture.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(170f, 96f));
+
+        TextMeshProUGUI name = CreateText("Name", row, "Empty slot", LabelSize, TextColor, TextAlignmentOptions.Left);
+        name.overflowMode = TextOverflowModes.Ellipsis;
+        Place(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(204f, 20f), new Vector2(820f, 46f));
+
+        TextMeshProUGUI details = CreateText("Details", row, "", 26f, MutedColor, TextAlignmentOptions.Left);
+        details.overflowMode = TextOverflowModes.Ellipsis;
+        Place(details.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(204f, -24f), new Vector2(820f, 36f));
+
+        TextMeshProUGUI slot = CreateText("SlotNumber", row, "00", 30f, MutedColor, TextAlignmentOptions.Right);
+        Place(slot.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(90f, 50f));
+
+        SaveSlotRow slotRow = row.gameObject.AddComponent<SaveSlotRow>();
+        SetRef(slotRow, "picture", picture);
+        SetRef(slotRow, "titleText", name);
+        SetRef(slotRow, "detailsText", details);
+        SetRef(slotRow, "slotText", slot);
+        return slotRow;
+    }
+
+    static SaveSlotActions CreateSlotActions(Transform parent, GameObject menuButtonPrefab)
+    {
+        RectTransform dialogRoot = CreateUI("SlotActions", parent);
+        Stretch(dialogRoot);
+        MenuPanel panel = dialogRoot.gameObject.AddComponent<MenuPanel>();
+        SaveSlotActions actions = dialogRoot.gameObject.AddComponent<SaveSlotActions>();
+
+        Image shade = CreateUI("Shade", dialogRoot).gameObject.AddComponent<Image>();
+        Stretch(shade.rectTransform);
+        shade.color = new Color(0f, 0f, 0f, 0.6f);
+
+        RectTransform box = CreateUI("Box", dialogRoot);
+        Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760f, 560f));
+        box.gameObject.AddComponent<Image>().color = DialogColor;
+
+        TextMeshProUGUI title = CreateText("Title", box, "Save", 40f, TextColor, TextAlignmentOptions.Center);
+        title.overflowMode = TextOverflowModes.Ellipsis;
+        Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -36f), new Vector2(680f, 56f));
+        TextMeshProUGUI details = CreateText("Details", box, "", 26f, MutedColor, TextAlignmentOptions.Center);
+        Place(details.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(680f, 40f));
+
+        Button load = CreateDialogButton(menuButtonPrefab, box, "BtnLoad", "Load", new Vector2(0f, 300f));
+        Button rename = CreateDialogButton(menuButtonPrefab, box, "BtnRename", "Rename", new Vector2(0f, 220f));
+        Button delete = CreateDialogButton(menuButtonPrefab, box, "BtnDelete", "Delete", new Vector2(0f, 140f));
+        Button cancel = CreateDialogButton(menuButtonPrefab, box, "BtnCancel", "Cancel", new Vector2(0f, 40f));
+
+        SetRef(panel, "firstSelected", load);
+        SetRef(actions, "titleText", title);
+        SetRef(actions, "detailsText", details);
+        SetRef(actions, "loadButton", load);
+        SetRef(actions, "renameButton", rename);
+        SetRef(actions, "deleteButton", delete);
+        SetRef(actions, "cancelButton", cancel);
+        dialogRoot.gameObject.SetActive(false);
+        return actions;
+    }
+
+    static NameDialog CreateNameDialog(Transform parent, GameObject menuButtonPrefab)
+    {
+        RectTransform dialogRoot = CreateUI("NameDialog", parent);
+        Stretch(dialogRoot);
+        MenuPanel panel = dialogRoot.gameObject.AddComponent<MenuPanel>();
+        NameDialog dialog = dialogRoot.gameObject.AddComponent<NameDialog>();
+
+        Image shade = CreateUI("Shade", dialogRoot).gameObject.AddComponent<Image>();
+        Stretch(shade.rectTransform);
+        shade.color = new Color(0f, 0f, 0f, 0.6f);
+
+        RectTransform box = CreateUI("Box", dialogRoot);
+        Place(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 380f));
+        box.gameObject.AddComponent<Image>().color = DialogColor;
+
+        TextMeshProUGUI title = CreateText("Title", box, "Name", 38f, TextColor, TextAlignmentOptions.Center);
+        Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(800f, 56f));
+
+        TMP_InputField input = CreateNameInput(box);
+
+        Button ok = CreateDialogButton(menuButtonPrefab, box, "BtnOk", "OK", new Vector2(-150f, 40f));
+        Button cancel = CreateDialogButton(menuButtonPrefab, box, "BtnCancel", "Cancel", new Vector2(150f, 40f));
+
+        // Down from the field goes to OK; OK/Cancel up goes back to the field.
+        input.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = ok };
+        ok.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = input, selectOnRight = cancel };
+        cancel.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = input, selectOnLeft = ok };
+
+        SetRef(panel, "firstSelected", ok);
+        SetRef(dialog, "titleText", title);
+        SetRef(dialog, "input", input);
+        SetRef(dialog, "okButton", ok);
+        SetRef(dialog, "cancelButton", cancel);
+        dialogRoot.gameObject.SetActive(false);
+        return dialog;
+    }
+
+    static TMP_InputField CreateNameInput(Transform box)
+    {
+        GameObject field = TMP_DefaultControls.CreateInputField(new TMP_DefaultControls.Resources());
+        field.name = "NameInput";
+        SetLayerRecursive(field.transform, LayerMask.NameToLayer("UI"));
+        field.transform.SetParent(box, false);
+        var rect = (RectTransform)field.transform;
+        Place(rect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(720f, 72f));
+
+        Image background = field.GetComponent<Image>();
+        background.sprite = null;
+        background.color = Color.white;
+
+        TMP_InputField input = field.GetComponent<TMP_InputField>();
+        input.transition = Selectable.Transition.ColorTint;
+        input.colors = new ColorBlock
+        {
+            normalColor = new Color(0.16f, 0.15f, 0.13f, 1f),
+            highlightedColor = new Color(0.24f, 0.19f, 0.12f, 1f),
+            pressedColor = new Color(0.24f, 0.19f, 0.12f, 1f),
+            selectedColor = new Color(0.30f, 0.22f, 0.12f, 1f),
+            disabledColor = new Color(0.1f, 0.1f, 0.1f, 0.5f),
+            colorMultiplier = 1f,
+            fadeDuration = 0.08f,
+        };
+        input.lineType = TMP_InputField.LineType.SingleLine;
+        input.characterLimit = SaveManager.MaxNameLength;
+        input.shouldActivateOnSelect = false; // gamepad: moving over it doesn't start typing
+        input.restoreOriginalTextOnEscape = true;
+        input.onFocusSelectAll = true;
+        input.caretColor = TextColor;
+        input.customCaretColor = true;
+        input.selectionColor = new Color(1f, 0.69f, 0.28f, 0.45f);
+
+        RectTransform textArea = input.textViewport;
+        if (textArea != null)
+        {
+            textArea.offsetMin = new Vector2(20f, 8f);
+            textArea.offsetMax = new Vector2(-20f, -8f);
+        }
+        if (input.textComponent != null)
+        {
+            input.textComponent.fontSize = 32f;
+            input.textComponent.color = TextColor;
+            input.textComponent.alignment = TextAlignmentOptions.Left;
+        }
+        if (input.placeholder is TMP_Text placeholder)
+        {
+            placeholder.text = "Name (optional)";
+            placeholder.fontSize = 32f;
+            placeholder.color = MutedColor;
+            placeholder.fontStyle = FontStyles.Italic;
+            placeholder.alignment = TextAlignmentOptions.Left;
+        }
+        input.pointSize = 32f;
+        return input;
+    }
+
+    static void SetLayerRecursive(Transform target, int layer)
+    {
+        target.gameObject.layer = layer;
+        foreach (Transform child in target)
+        {
+            SetLayerRecursive(child, layer);
+        }
     }
 
     // ------------------------------------------------------------------ Controls layout overlay
