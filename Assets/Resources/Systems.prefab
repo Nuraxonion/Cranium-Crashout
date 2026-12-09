@@ -633,6 +633,7 @@ GameObject:
   - component: {fileID: 5363484099633409414}
   - component: {fileID: -5888711624120575254}
   - component: {fileID: 7575375975878359028}
+  - component: {fileID: 3642486969655620372}
   m_Layer: 0
   m_Name: Systems
   m_TagString: Untagged
@@ -843,6 +844,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PauseController
   pauseOnFocusLoss: 1
+--- !u!114 &3642486969655620372
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8870347911760384723}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d67e99d630f05f74abf40fe9a9ebfbf8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SaveManager
 --- !u!1 &9205227325735378505
 GameObject:
   m_ObjectHideFlags: 0

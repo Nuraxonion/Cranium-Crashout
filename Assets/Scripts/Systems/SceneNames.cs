@@ -12,13 +12,48 @@ public static class SceneNames
     public const string Level1 = "Level 1";
     public const string TestLevel = "Test_Level";
 
+    /// <summary>
+    /// The scene the dev-only Sandbox shortcut opens (Editor and development builds).
+    /// Change it here to switch the shortcut to another test scene.
+    /// </summary>
+    public const string DevSandbox = TestLevel;
+
     /// <summary>Playable scenes: the only ones where the game can be paused.</summary>
     static readonly string[] Levels = { Level1, TestLevel };
+
+    /// <summary>
+    /// The story levels in play order. Only these can be saved; finishing one continues with
+    /// the next, finishing the last returns to the main menu.
+    /// </summary>
+    static readonly string[] LevelOrder = { Level1 };
+
+    /// <summary>The first level of a new game.</summary>
+    public static string FirstLevel => LevelOrder[0];
 
     /// <summary>True for a playable level (not the splash or a menu).</summary>
     public static bool IsLevel(string sceneName)
     {
         return Array.IndexOf(Levels, sceneName) >= 0;
+    }
+
+    /// <summary>True for a story level that can be saved (not the test level).</summary>
+    public static bool IsSaveable(string sceneName)
+    {
+        return Array.IndexOf(LevelOrder, sceneName) >= 0;
+    }
+
+    /// <summary>The level after this one, or null if it is the last (or not a story level).</summary>
+    public static string NextLevel(string sceneName)
+    {
+        int index = Array.IndexOf(LevelOrder, sceneName);
+        return index >= 0 && index + 1 < LevelOrder.Length ? LevelOrder[index + 1] : null;
+    }
+
+    /// <summary>Name shown to the player, e.g. in the save slots.</summary>
+    public static string DisplayName(string sceneName)
+    {
+        // Scene names are already readable; map special cases here when levels get real titles.
+        return string.IsNullOrEmpty(sceneName) ? "-" : sceneName.Replace('_', ' ');
     }
 
     /// <summary>True for the Sandbox (test level): the only scene where debug visuals are allowed.</summary>
