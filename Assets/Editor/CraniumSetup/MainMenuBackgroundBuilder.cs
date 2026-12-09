@@ -4,10 +4,11 @@ using UnityEngine;
 using UnityEngine.Audio;
 
 // Generates Assets/Prefabs/MainMenu/MainMenuBackground.prefab: a small greybox dungeon corner
-// (floor, walls, pillars), two flickering torches, a cold fill light, floating dust, the knight
-// mockup (model + Animator with a placeholder controller, no Player scripts) and the menu music
-// source. Framed for the MainMenu camera at (0, 1.6, -4), rotation (5, 0, 0): the knight stands on
-// the right half, the left half stays calm behind the menu buttons.
+// (floor, walls, pillars, a stone archway behind the centred menu), three flickering torches, a
+// cold fill light, floating dust, the knight mockup (model + Animator with a placeholder controller,
+// no Player scripts) and the menu music source. Framed for the MainMenu camera at (0, 1.6, -4),
+// rotation (5, 0, 0), 16:9: the arch frames the title and buttons, the knight stands at ~72% of the
+// screen width.
 //
 // Safe to run again: the prefab root is kept (scene instance stays connected), everything below
 // it is rebuilt. Materials are updated in place; the knight's Animator Controller is only created
@@ -25,17 +26,26 @@ public static class MainMenuBackgroundBuilder
     const string LogPrefix = "[MainMenuBackgroundBuilder] ";
 
     const float KnightHeight = 1.9f;
-    static readonly Vector3 KnightPosition = new Vector3(2.0f, 0f, 1.0f);
+    // x 2.28 at z 1 lands at ~72% of a 16:9 screen (60° vertical field of view, 5 m in front of the camera).
+    static readonly Vector3 KnightPosition = new Vector3(2.28f, 0f, 1.0f);
     const float KnightYaw = 200f; // facing the camera, turned slightly towards the menu
 
     static readonly Color StoneColor = new Color(0.22f, 0.2f, 0.19f);
     static readonly Color FloorColor = new Color(0.14f, 0.13f, 0.12f);
+    static readonly Color ArchColor = new Color(0.27f, 0.25f, 0.23f);
+    static readonly Color DarkColor = new Color(0.01f, 0.01f, 0.01f);
     static readonly Color WoodColor = new Color(0.18f, 0.11f, 0.06f);
     static readonly Color FlameColor = new Color(1f, 0.62f, 0.22f);
     static readonly Color TorchLightColor = new Color(1f, 0.55f, 0.22f);
     static readonly Color FillLightColor = new Color(0.45f, 0.55f, 0.85f);
 
-    static Material stone, floor, wood, flame;
+    static Material stone, floor, wood, flame, archStone, dark;
+
+    // Archway behind the menu (inner opening; stones around it).
+    const float ArchHalfWidth = 2.4f;
+    const float ArchSpringHeight = 2.6f;
+    const float ArchStone = 0.6f;
+    const float ArchZ = 4.45f; // in front of the back wall (its face is at z 4.75)
 
     [MenuItem("Tools/Cranium Crashout/Build Main Menu Background")]
     static void Build()
@@ -58,6 +68,8 @@ public static class MainMenuBackgroundBuilder
         floor = GetOrCreateLit("MenuFloor", FloorColor, 0.25f);
         wood = GetOrCreateLit("MenuWood", WoodColor, 0.1f);
         flame = GetOrCreateUnlit("MenuFlame", FlameColor);
+        archStone = GetOrCreateLit("MenuArchStone", ArchColor, 0.12f);
+        dark = GetOrCreateLit("MenuDark", DarkColor, 0f);
         AnimatorController controller = GetOrCreateController();
 
         MenuPrefabBuilder.BuildPrefab(PrefabPath, "MainMenuBackground",
@@ -77,13 +89,19 @@ public static class MainMenuBackgroundBuilder
         CreateMesh("Floor", environment, "Cube.fbx", floor, new Vector3(0f, -0.1f, 1f), new Vector3(22f, 0.2f, 14f));
         CreateMesh("BackWall", environment, "Cube.fbx", stone, new Vector3(0f, 4f, 5f), new Vector3(22f, 8f, 0.5f));
         CreateMesh("RightWall", environment, "Cube.fbx", stone, new Vector3(5.5f, 4f, -0.5f), new Vector3(0.5f, 8f, 12f));
-        CreateMesh("PillarLeft", environment, "Cylinder.fbx", stone, new Vector3(-3.2f, 2.5f, 3.6f), new Vector3(0.8f, 2.5f, 0.8f));
+        CreateMesh("PillarLeft", environment, "Cylinder.fbx", stone, new Vector3(-4.6f, 2.5f, 3.6f), new Vector3(0.8f, 2.5f, 0.8f));
         CreateMesh("PillarRight", environment, "Cylinder.fbx", stone, new Vector3(4.4f, 2.5f, 3.8f), new Vector3(0.8f, 2.5f, 0.8f));
+        CreateArch(environment);
 
         // Lights
         Transform lights = CreateEmpty("Lights", root.transform, Vector3.zero);
-        CreateTorch("TorchBack", lights, new Vector3(0.9f, 2.3f, 4.6f), new Vector3(0f, 0f, -0.3f), 4f, 9f);
-        CreateTorch("TorchRight", lights, new Vector3(5.1f, 2.3f, 1.2f), new Vector3(-0.3f, 0f, 0f), 3f, 7f);
+        // Torches on both arch jambs. Only two torches cast shadows: every shadowed point light needs
+        // 6 shadow maps in the URP atlas (see the shadow-atlas note in the phase 2 list).
+        float jambX = ArchHalfWidth + ArchStone * 0.5f;
+        float torchZ = ArchZ - ArchStone * 0.5f - 0.08f;
+        CreateTorch("TorchArchLeft", lights, new Vector3(-jambX, 2.1f, torchZ), new Vector3(0f, 0f, -0.3f), 3.5f, 8f, LightShadows.None);
+        CreateTorch("TorchArchRight", lights, new Vector3(jambX, 2.1f, torchZ), new Vector3(0f, 0f, -0.3f), 3.5f, 8f, LightShadows.Soft);
+        CreateTorch("TorchRight", lights, new Vector3(5.1f, 2.3f, 1.2f), new Vector3(-0.3f, 0f, 0f), 3f, 7f, LightShadows.Soft);
         Light fill = CreateEmpty("FillLight", lights, new Vector3(-2.5f, 3.5f, -2f)).gameObject.AddComponent<Light>();
         fill.type = LightType.Point;
         fill.color = FillLightColor;
@@ -96,8 +114,40 @@ public static class MainMenuBackgroundBuilder
         CreateMusic(root.transform);
     }
 
+    // Greybox archway: two jambs, a half circle of wedge stones, a dark opening behind it.
+    static void CreateArch(Transform parent)
+    {
+        Transform arch = CreateEmpty("Arch", parent, new Vector3(0f, 0f, ArchZ));
+        float jambX = ArchHalfWidth + ArchStone * 0.5f;
+        CreateMesh("JambLeft", arch, "Cube.fbx", archStone, new Vector3(-jambX, ArchSpringHeight * 0.5f, 0f),
+            new Vector3(ArchStone, ArchSpringHeight, ArchStone));
+        CreateMesh("JambRight", arch, "Cube.fbx", archStone, new Vector3(jambX, ArchSpringHeight * 0.5f, 0f),
+            new Vector3(ArchStone, ArchSpringHeight, ArchStone));
+
+        const int StoneCount = 9;
+        float radius = ArchHalfWidth + ArchStone * 0.5f;
+        float stoneLength = Mathf.PI * radius / StoneCount * 1.04f; // slight overlap, no gaps
+        for (int i = 0; i < StoneCount; i++)
+        {
+            float angle = Mathf.PI * (i + 0.5f) / StoneCount;
+            Vector3 position = new Vector3(Mathf.Cos(angle) * radius, ArchSpringHeight + Mathf.Sin(angle) * radius, 0f);
+            Transform stoneMesh = CreateMesh("Voussoir" + (i + 1), arch, "Cube.fbx", archStone, position,
+                new Vector3(ArchStone, stoneLength, ArchStone));
+            // Local x points away from the centre, so each stone sits like a wedge.
+            stoneMesh.localRotation = Quaternion.Euler(0f, 0f, angle * Mathf.Rad2Deg);
+        }
+
+        // Darkness in the opening, just in front of the back wall.
+        float openingZ = 4.74f - ArchZ;
+        CreateMesh("OpeningLower", arch, "Cube.fbx", dark, new Vector3(0f, ArchSpringHeight * 0.5f, openingZ),
+            new Vector3(ArchHalfWidth * 2f, ArchSpringHeight, 0.01f));
+        Transform upper = CreateMesh("OpeningUpper", arch, "Cylinder.fbx", dark, new Vector3(0f, ArchSpringHeight, openingZ),
+            new Vector3(ArchHalfWidth * 2f, 0.005f, ArchHalfWidth * 2f));
+        upper.localRotation = Quaternion.Euler(90f, 0f, 0f);
+    }
+
     // Holder + flame + flickering point light, slightly in front of the wall.
-    static void CreateTorch(string name, Transform parent, Vector3 position, Vector3 lightOffset, float intensity, float range)
+    static void CreateTorch(string name, Transform parent, Vector3 position, Vector3 lightOffset, float intensity, float range, LightShadows shadows)
     {
         Transform torch = CreateEmpty(name, parent, position);
         CreateMesh("Holder", torch, "Cylinder.fbx", wood, Vector3.zero, new Vector3(0.07f, 0.2f, 0.07f));
@@ -112,7 +162,7 @@ public static class MainMenuBackgroundBuilder
         light.color = TorchLightColor;
         light.intensity = intensity;
         light.range = range;
-        light.shadows = LightShadows.Soft;
+        light.shadows = shadows;
 
         TorchFlicker flicker = lightObject.gameObject.AddComponent<TorchFlicker>();
         var so = new SerializedObject(flicker);
