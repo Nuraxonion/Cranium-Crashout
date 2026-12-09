@@ -1,16 +1,20 @@
 using System;
+using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// The save game system. Lives on the persistent Systems object.
 ///
 /// - 20 fixed slots (<see cref="SaveFileStore"/>). The game plays in one "current" slot: set by
-///   New Game / Load, used by every save until another slot is loaded.
+///   New Game / Load, used by every save until another slot is loaded. Returning to the main
+///   menu clears it.
 /// - A save stores where to continue (level + checkpoint), the playtime, the time, a name and a
-///   small UI-free picture (<see cref="ScreenshotCapture"/>). No world state.
+///   small UI-free picture (<see cref="ScreenshotCapture"/>). No world state: loading starts the
+///   level fresh (enemies and puzzles reset) and puts the player at the saved checkpoint.
+/// - Autosaves when the player reaches a new checkpoint (<see cref="RespawnManager.CheckpointReached"/>)
+///   and right after a new game starts.
 /// - Playtime is counted here (<see cref="PlaytimeTracker"/>).
-///
-/// Step 1 of the save system: slots, saving, playtime. Loading and checkpoints follow in step 2.
 /// </summary>
 public class SaveManager : MonoBehaviour
 {
@@ -22,8 +26,20 @@ public class SaveManager : MonoBehaviour
     /// <summary>Raised when any slot's content changed (saved, renamed, deleted).</summary>
     public static event Action SlotsChanged;
 
+    [Header("Testing")]
+    [Tooltip("Editor and development builds only: also allow saving in the test level (it has a checkpoint; Level 1 has none yet).")]
+    [SerializeField] private bool allowTestLevelSaves;
+
     private readonly PlaytimeTracker playtime = new PlaytimeTracker();
     private string currentName = "";
+    private RespawnManager respawnManager;
+    private SceneLoader subscribedLoader;
+    private bool autosaveRequested;
+
+    // What to do once the scene being loaded is ready (set by NewGame / Load).
+    private string pendingScene;
+    private string pendingCheckpointId;
+    private string pendingSaveReason; // null = don't save on arrival
 
     /// <summary>1..20, or 0 if no slot is in use (e.g. Play pressed directly in a level).</summary>
     public int CurrentSlot { get; private set; }
@@ -38,7 +54,7 @@ public class SaveManager : MonoBehaviour
     {
         get
         {
-            if (!HasCurrentSlot || !SceneNames.IsSaveable(SceneLoader.ActiveSceneName))
+            if (!HasCurrentSlot || !IsSaveableScene(SceneLoader.ActiveSceneName))
             {
                 return false;
             }
@@ -46,6 +62,9 @@ public class SaveManager : MonoBehaviour
             return loader == null || !loader.IsLoading;
         }
     }
+
+    /// <summary>True if loading is possible right now (no other load running).</summary>
+    public bool CanLoad => SceneLoader.Instance != null && !SceneLoader.Instance.IsLoading;
 
     private void Awake()
     {
@@ -56,10 +75,26 @@ public class SaveManager : MonoBehaviour
             return;
         }
         Instance = this;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private void Start()
+    {
+        subscribedLoader = SceneLoader.Instance;
+        if (subscribedLoader != null)
+        {
+            subscribedLoader.SceneReady += OnSceneReady;
+        }
     }
 
     private void OnDestroy()
     {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        if (subscribedLoader != null)
+        {
+            subscribedLoader.SceneReady -= OnSceneReady;
+        }
+        SetRespawnManager(null);
         if (Instance == this)
         {
             Instance = null;
@@ -69,6 +104,216 @@ public class SaveManager : MonoBehaviour
     private void Update()
     {
         playtime.Tick();
+    }
+
+    // Checkpoints are touched in physics callbacks; save once the frame is complete.
+    private void LateUpdate()
+    {
+        if (autosaveRequested)
+        {
+            autosaveRequested = false;
+            SaveNow("checkpoint");
+        }
+    }
+
+    private bool IsSaveableScene(string sceneName)
+    {
+        if (SceneNames.IsSaveable(sceneName))
+        {
+            return true;
+        }
+        return allowTestLevelSaves && (Application.isEditor || Debug.isDebugBuild) && sceneName == SceneNames.TestLevel;
+    }
+
+    // ------------------------------------------------------------------ Loading
+
+    /// <summary>
+    /// Starts a new game in <paramref name="slot"/> (0 = the first free slot; an existing save
+    /// there is overwritten). Loads the first level and saves right after arriving.
+    /// Returns false if no slot is free or a load is already running.
+    /// </summary>
+    public bool NewGame(string name, int slot = 0)
+    {
+        if (!CanLoad)
+        {
+            return false;
+        }
+        if (slot == 0)
+        {
+            slot = FindFreeSlot();
+        }
+        if (!SaveFileStore.IsValidSlot(slot))
+        {
+            Debug.LogWarning("SaveManager: no free save slot for a new game.");
+            return false;
+        }
+        CurrentSlot = slot;
+        currentName = CleanName(name);
+        playtime.Reset(0d);
+        BeginLoad(SceneNames.FirstLevel, "", "new game");
+        return true;
+    }
+
+    /// <summary>Loads a slot: its level from the start, player at the saved checkpoint, its playtime.</summary>
+    public bool Load(int slot) => LoadSlot(slot, keepPlaytime: false);
+
+    /// <summary>
+    /// Reload checkpoint: loads the current slot's last save again, but playtime keeps running.
+    /// Without a save (e.g. Play pressed directly in a level) it restarts the level.
+    /// </summary>
+    public bool ReloadCurrent()
+    {
+        if (HasCurrentSlot && SaveFileStore.Exists(CurrentSlot))
+        {
+            return LoadSlot(CurrentSlot, keepPlaytime: true);
+        }
+        if (!CanLoad)
+        {
+            return false;
+        }
+        SceneLoader.Instance.ReloadActive();
+        return true;
+    }
+
+    /// <summary>Continue: loads the most recently saved slot. False if there is none.</summary>
+    public bool ContinueNewest()
+    {
+        SaveData newest = FindNewest();
+        return newest != null && Load(newest.slot);
+    }
+
+    private bool LoadSlot(int slot, bool keepPlaytime)
+    {
+        if (!CanLoad)
+        {
+            return false;
+        }
+        SaveData data = Read(slot);
+        if (data == null)
+        {
+            Debug.LogWarning($"SaveManager: slot {slot} is empty or damaged; nothing loaded.");
+            return false;
+        }
+        if (!Application.CanStreamedLevelBeLoaded(data.scene))
+        {
+            Debug.LogError($"SaveManager: slot {slot} points to scene '{data.scene}', which isn't in Build Settings.");
+            return false;
+        }
+        CurrentSlot = slot;
+        currentName = data.name;
+        if (!keepPlaytime)
+        {
+            playtime.Reset(data.playtimeSeconds);
+        }
+        BeginLoad(data.scene, data.checkpointId, null);
+        return true;
+    }
+
+    private void BeginLoad(string sceneName, string checkpointId, string saveOnArrival)
+    {
+        pendingScene = sceneName;
+        pendingCheckpointId = checkpointId ?? "";
+        pendingSaveReason = saveOnArrival;
+        autosaveRequested = false;
+        SceneLoader.Instance.Load(sceneName);
+    }
+
+    // A new scene: find its player (RespawnManager) for checkpoint autosaves.
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        SetRespawnManager(FindAnyObjectByType<RespawnManager>());
+        autosaveRequested = false;
+
+        if (scene.name == SceneNames.MainMenu)
+        {
+            // Back in the menu: no game is running any more.
+            CurrentSlot = 0;
+            currentName = "";
+            playtime.Reset(0d);
+        }
+    }
+
+    // Still covered by the loading screen: put the player at the saved checkpoint.
+    private void OnSceneReady(string sceneName)
+    {
+        if (pendingScene == null)
+        {
+            return;
+        }
+        string checkpointId = pendingCheckpointId;
+        string saveReason = pendingSaveReason;
+        bool matches = sceneName == pendingScene;
+        pendingScene = null;
+        pendingCheckpointId = null;
+        pendingSaveReason = null;
+        if (!matches)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(checkpointId))
+        {
+            Checkpoint checkpoint = FindCheckpoint(checkpointId);
+            if (checkpoint == null)
+            {
+                Debug.LogWarning($"SaveManager: checkpoint '{checkpointId}' not found in '{sceneName}'; starting at the level start.");
+            }
+            else if (respawnManager == null)
+            {
+                Debug.LogWarning($"SaveManager: '{sceneName}' has no RespawnManager; can't place the player at '{checkpointId}'.");
+            }
+            else
+            {
+                respawnManager.PlaceAtCheckpoint(checkpoint);
+                Debug.Log($"SaveManager: player placed at checkpoint '{checkpointId}'.");
+            }
+        }
+
+        if (saveReason != null)
+        {
+            StartCoroutine(SaveNextFrame(saveReason));
+        }
+    }
+
+    // One frame later the camera has cut to the player, so the picture shows the right spot.
+    // The loading screen still covers the scene, but it never appears in the picture.
+    private IEnumerator SaveNextFrame(string reason)
+    {
+        yield return null;
+        if (HasCurrentSlot && IsSaveableScene(SceneLoader.ActiveSceneName))
+        {
+            Save(reason);
+        }
+    }
+
+    private static Checkpoint FindCheckpoint(string id)
+    {
+        foreach (Checkpoint checkpoint in FindObjectsByType<Checkpoint>())
+        {
+            if (checkpoint.Id == id)
+            {
+                return checkpoint;
+            }
+        }
+        return null;
+    }
+
+    private void SetRespawnManager(RespawnManager manager)
+    {
+        if (respawnManager != null)
+        {
+            respawnManager.CheckpointReached -= OnCheckpointReached;
+        }
+        respawnManager = manager;
+        if (respawnManager != null)
+        {
+            respawnManager.CheckpointReached += OnCheckpointReached;
+        }
+    }
+
+    private void OnCheckpointReached(Checkpoint checkpoint)
+    {
+        autosaveRequested = true;
     }
 
     // ------------------------------------------------------------------ Slots
@@ -169,12 +414,19 @@ public class SaveManager : MonoBehaviour
                 (!HasCurrentSlot ? "no save slot in use." : "not in a saveable level or loading."));
             return false;
         }
+        return Save(reason);
+    }
+
+    // Writes the current state into the current slot (callers check that saving is allowed).
+    private bool Save(string reason)
+    {
+        Checkpoint checkpoint = respawnManager != null ? respawnManager.CurrentCheckpoint : null;
         var data = new SaveData
         {
             slot = CurrentSlot,
             name = currentName,
             scene = SceneLoader.ActiveSceneName,
-            checkpointId = "", // step 2: the RespawnManager's current checkpoint
+            checkpointId = checkpoint != null ? checkpoint.Id : "",
             playtimeSeconds = playtime.Seconds,
             savedAtUtc = DateTime.UtcNow.ToString("o"),
             gameVersion = Application.version,
@@ -261,6 +513,26 @@ public class SaveManager : MonoBehaviour
 
     [ContextMenu("Test: Delete slot 1")]
     private void TestDeleteSlot1() => Debug.Log("Delete slot 1: " + Delete(1));
+
+    [ContextMenu("Test: Load slot 1")]
+    private void TestLoadSlot1() => Debug.Log("Load slot 1: " + Load(1));
+
+    [ContextMenu("Test: New game in the next free slot")]
+    private void TestNewGame() => Debug.Log("New game: " + NewGame(""));
+
+    [ContextMenu("Test: Reload checkpoint (current slot)")]
+    private void TestReloadCurrent() => Debug.Log("Reload checkpoint: " + ReloadCurrent());
+
+    [ContextMenu("Test: Continue (newest save)")]
+    private void TestContinue() => Debug.Log("Continue: " + ContinueNewest());
+
+    [ContextMenu("Test: Log current checkpoint")]
+    private void TestLogCheckpoint()
+    {
+        Checkpoint checkpoint = respawnManager != null ? respawnManager.CurrentCheckpoint : null;
+        Debug.Log($"RespawnManager: {(respawnManager != null ? respawnManager.name : "none")}, checkpoint: " +
+            $"{(checkpoint != null ? "'" + checkpoint.Id + "'" : "none (level start)")}, current slot {CurrentSlot}");
+    }
 
     [ContextMenu("Test: Log playtime")]
     private void TestLogPlaytime() =>

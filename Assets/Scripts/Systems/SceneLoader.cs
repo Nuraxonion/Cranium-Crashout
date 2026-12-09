@@ -38,6 +38,12 @@ public class SceneLoader : MonoBehaviour
     /// </summary>
     public event Action<string> ScreenCovered;
 
+    /// <summary>
+    /// The new scene is active and its Start methods have run, but the loading screen still
+    /// covers it. The save system places the player here (at the saved checkpoint).
+    /// </summary>
+    public event Action<string> SceneReady;
+
     /// <summary>Name of the currently active scene.</summary>
     public static string ActiveSceneName => SceneManager.GetActiveScene().name;
 
@@ -128,10 +134,12 @@ public class SceneLoader : MonoBehaviour
             yield return null;
         }
 
+        // One frame for the new scene's Start methods, then the scene is ready (still covered).
+        yield return null;
+        SceneReady?.Invoke(sceneName);
+
         if (withScreen)
         {
-            // One frame for the new scene's Start methods and first render, then fade in.
-            yield return null;
             yield return loadingScreen.Hide();
         }
 
