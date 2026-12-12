@@ -3,7 +3,7 @@ using UnityEngine;
 // Stats of one weapon. Make one asset per weapon:
 // Create -> Cranium Crashout -> Weapon
 [CreateAssetMenu(fileName = "NewWeapon", menuName = "Cranium Crashout/Weapon")]
-public class WeaponData : ScriptableObject
+public class WeaponData : ItemData
 {
     public string weaponName = "Sword";
     public int damage = 20;              // damage of one hit
