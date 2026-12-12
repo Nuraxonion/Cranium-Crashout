@@ -34,7 +34,7 @@ public static class GameInput
     static InputActionMap map;
 
     static InputAction move, look, jump, sprint, crouch, attack, block, aimHead,
-        respawnHead, toggleControls, toggleDebug, unlockCursor;
+        respawnHead, toggleControls, toggleDebug, unlockCursor, pause;
 
     public static InputAction Move => Get(ref move);
     public static InputAction Look => Get(ref look);
@@ -49,6 +49,32 @@ public static class GameInput
     public static InputAction ToggleControls => Get(ref toggleControls);
     public static InputAction ToggleDebug => Get(ref toggleDebug);
     public static InputAction UnlockCursor => Get(ref unlockCursor);
+    /// <summary>Opens the pause menu (Esc / Start). Closing it is done by the menu (UI map).</summary>
+    public static InputAction Pause => Get(ref pause);
+
+    /// <summary>
+    /// Turns all gameplay input on or off (the whole Player map), e.g. off while paused.
+    /// Menus keep working: they use the UI map.
+    /// </summary>
+    public static void SetPlayerInputEnabled(bool enabled)
+    {
+        if (!initialized)
+        {
+            Initialize();
+        }
+        if (map == null)
+        {
+            return;
+        }
+        if (enabled)
+        {
+            map.Enable();
+        }
+        else
+        {
+            map.Disable();
+        }
+    }
 
     /// <summary>The device type the player used last.</summary>
     public static InputScheme CurrentScheme { get; private set; }
@@ -107,6 +133,7 @@ public static class GameInput
         toggleControls = Find("ToggleControls");
         toggleDebug = Find("ToggleDebug");
         unlockCursor = Find("UnlockCursor");
+        pause = Find("Pause");
 
         map?.Enable();
 
@@ -186,7 +213,7 @@ public static class GameInput
         initialized = false;
         map = null;
         move = look = jump = sprint = crouch = attack = block = aimHead = null;
-        respawnHead = toggleControls = toggleDebug = unlockCursor = null;
+        respawnHead = toggleControls = toggleDebug = unlockCursor = pause = null;
         CurrentScheme = InputScheme.KeyboardMouse;
         SchemeChanged = null;
         BindingsChanged = null;

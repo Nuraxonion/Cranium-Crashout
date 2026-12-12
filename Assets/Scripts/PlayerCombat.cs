@@ -18,6 +18,7 @@ public class PlayerCombat : MonoBehaviour
     int comboStep = 0;
     float lastAttackTime;
     HeadLauncher headLauncher; // optional, so the throw click doesn't also swing the sword
+    Health health;             // optional, a dead player can't attack
 
     /// <summary>Raised every time the hit check runs: sphere center, radius, and the targets that were hit. Used by CombatDebugDraw.</summary>
     public event System.Action<Vector3, float, List<Health>> OnAttackResolved;
@@ -34,6 +35,7 @@ public class PlayerCombat : MonoBehaviour
     void Awake()
     {
         headLauncher = GetComponent<HeadLauncher>();
+        health = GetComponent<Health>();
 
         if (attackPoint == null)
         {
@@ -43,6 +45,10 @@ public class PlayerCombat : MonoBehaviour
 
     void Update()
     {
+        // dead players can't attack until they respawn
+        if (health != null && health.IsDead)
+            return;
+
         // reset combo
         if (Time.time - lastAttackTime > comboResetTime)
         {
@@ -91,6 +97,10 @@ public class PlayerCombat : MonoBehaviour
 
     void DealDamage()
     {
+        // an attack clicked just before dying still lands HitDelay later (Invoke); skip it
+        if (health != null && health.IsDead)
+            return;
+
         // lets PlayerMovement snap to the camera direction before the attack point is read
         HitCheckStarting?.Invoke();
 
