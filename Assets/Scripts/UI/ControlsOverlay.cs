@@ -160,7 +160,8 @@ public class ControlsOverlay : MonoBehaviour
             new List<string>
             {
                 Entry("Hide controls", Label(GameInput.ToggleControls, group), key),
-                Entry("Debug lines", Label(GameInput.ToggleDebug, group), key),
+                // Debug visuals exist only in the Sandbox (see DebugVisuals).
+                DebugVisuals.Allowed ? Entry("Debug lines", Label(GameInput.ToggleDebug, group), key) : null,
                 Entry("Free cursor", Label(GameInput.UnlockCursor, group), key),
             },
         };

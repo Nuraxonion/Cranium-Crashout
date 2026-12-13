@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aedb8ce21caea2e46ad87a23aac61cdb, type: 3}
+  m_Name: TipsData
+  m_EditorClassIdentifier: Assembly-CSharp::TipsData
+  tips:
+  - Hold Aim and attack to throw your head. It can see what your body can't.
+  - Lost your head? Call it back with Respawn Head.
+  - Blocking only stops attacks from the front. Don't let them surround you.
+  - Enemies flash before they strike. That's your moment to block.
+  - Checkpoints catch you when you fall. Death sends you back to the last one.

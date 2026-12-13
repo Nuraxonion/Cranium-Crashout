@@ -1,9 +1,16 @@
 using UnityEngine;
+using System;
 using System.Collections;
 public class RespawnManager : MonoBehaviour
 {
     
    private Checkpoint currentCheckpoint;
+
+   /// <summary>Raised when a new checkpoint becomes the respawn point (the save system autosaves here).</summary>
+   public event Action<Checkpoint> CheckpointReached;
+
+   /// <summary>The checkpoint the player respawns at; null = the level start.</summary>
+   public Checkpoint CurrentCheckpoint => currentCheckpoint;
    [SerializeField] private Health health;
    [SerializeField] private PlayerMovement movement;
    [SerializeField] private float respawnDelay = 2f;
@@ -81,6 +88,7 @@ public class RespawnManager : MonoBehaviour
       {
           currentCheckpoint = checkpoint;
           Debug.unityLogger.Log("Check Point Set!");
+          CheckpointReached?.Invoke(checkpoint);
       }
     
       
@@ -111,22 +119,10 @@ public class RespawnManager : MonoBehaviour
        yield return Fade(1f, fadeOut);
 
        // --- The screen is covered now: everything below is invisible to the player. ---
-       movement.ResetMovement();
-
-       // A thrown head would stay where it landed. Put it back on the neck BEFORE the
-       // teleport: as a child of the body it then moves along with it.
-       if (headController != null) headController.Reattach();
-
        Vector3 pos = currentCheckpoint ? currentCheckpoint.RespawnLocation.position : startPosition;
        Quaternion rot = currentCheckpoint ? currentCheckpoint.RespawnLocation.rotation : startRotation;
        Debug.unityLogger.Log($"Player Respawned {currentCheckpoint} pos : {pos} rot : {rot}");
-       Teleport(pos, rot);
-
-       // Cut the camera to the new spot, looking the way the respawn point faces. Without
-       // this it would glide across the level and keep its old viewing direction.
-       // The up/down angle goes back to the level start, so the player doesn't come back
-       // staring at the floor or the ceiling. The screen is covered, so the reset is invisible.
-       if (cameraRig != null) cameraRig.SnapToTarget(rot.eulerAngles.y, cameraRig.StartPitch);
+       MoveTo(pos, rot);
 
        // One more covered frame, so the reattached head, the snapped camera and the
        // CharacterController have all settled before anything becomes visible.
@@ -139,6 +135,37 @@ public class RespawnManager : MonoBehaviour
        health.Revive(invulnerable);
 
        yield return Fade(0f, fadeInDuration);
+   }
+
+   /// <summary>
+   /// Puts the player at a checkpoint right away and makes it the respawn point, without
+   /// raising <see cref="CheckpointReached"/> (used after loading a save, while the loading
+   /// screen covers everything). Null = the level start.
+   /// </summary>
+   public void PlaceAtCheckpoint(Checkpoint checkpoint)
+   {
+       currentCheckpoint = checkpoint;
+       Vector3 pos = checkpoint ? checkpoint.RespawnLocation.position : startPosition;
+       Quaternion rot = checkpoint ? checkpoint.RespawnLocation.rotation : startRotation;
+       MoveTo(pos, rot);
+   }
+
+   /// <summary>Stops movement, reattaches the head, teleports and cuts the camera to the new spot.</summary>
+   void MoveTo(Vector3 pos, Quaternion rot)
+   {
+       movement.ResetMovement();
+
+       // A thrown head would stay where it landed. Put it back on the neck BEFORE the
+       // teleport: as a child of the body it then moves along with it.
+       if (headController != null) headController.Reattach();
+
+       Teleport(pos, rot);
+
+       // Cut the camera to the new spot, looking the way the respawn point faces. Without
+       // this it would glide across the level and keep its old viewing direction.
+       // The up/down angle goes back to the level start, so the player doesn't come back
+       // staring at the floor or the ceiling. The screen is covered, so the reset is invisible.
+       if (cameraRig != null) cameraRig.SnapToTarget(rot.eulerAngles.y, cameraRig.StartPitch);
    }
 
    /// <summary>Fades the overlay, or just waits the same time if it is missing.</summary>

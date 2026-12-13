@@ -636,15 +636,15 @@ public class ThirdPersonCamera : MonoBehaviour
         {
             // Stick: a rate, so scale by time.
             look = ApplyStickDeadzone(look, stickDeadzone);
-            float step = stickSensitivity * Time.deltaTime;
+            float step = stickSensitivity * LookSettings.StickMultiplier * Time.deltaTime;
             yaw += look.x * step;
-            pitch += (invertStickY ? look.y : -look.y) * step;
+            pitch += ((invertStickY ^ LookSettings.InvertY) ? look.y : -look.y) * step;
         }
         else if (Cursor.lockState == CursorLockMode.Locked)
         {
             // Mouse: already a per-frame movement, so no deltaTime.
-            yaw += look.x * sensitivity;
-            pitch += (invertY ? look.y : -look.y) * sensitivity;
+            yaw += look.x * sensitivity * LookSettings.MouseMultiplier;
+            pitch += ((invertY ^ LookSettings.InvertY) ? look.y : -look.y) * sensitivity * LookSettings.MouseMultiplier;
         }
     }
 
