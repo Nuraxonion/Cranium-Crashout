@@ -15,5 +15,5 @@ MonoBehaviour:
   itemName: Attack Speed Crystal
   icon: {fileID: 0}
   model: {fileID: 6573642330448028849, guid: 3a7d87d92a1002b44a096daecfc3be67, type: 3}
-  multiplier: 1.2
+  multiplier: 1.5
   duration: 4

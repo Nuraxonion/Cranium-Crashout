@@ -5,7 +5,7 @@ using UnityEngine.Serialization;
 public class AttackSpeedCrystal : ConsumableData
 {
     [Tooltip("Attack cooldown is divided by this.")]
-    [FormerlySerializedAs("multplier")] public float multiplier = 1.2f;
+    [FormerlySerializedAs("multplier")] public float multiplier = 1.5f;
     [Tooltip("Seconds. Using another one while active restarts the time.")] public float duration = 4f;
 
     public override void Use(GameObject user)

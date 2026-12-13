@@ -47,7 +47,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b577fc1e95e7c024194a5a90a615edb8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ConsumableItem
-  item: {fileID: 11400000, guid: cf0bc75626f1df54297740c36751036f, type: 2}
+  item: {fileID: 11400000, guid: af065b1a950a3324d82437a0e21a1435, type: 2}
 --- !u!136 &658433086856219415
 CapsuleCollider:
   m_ObjectHideFlags: 0

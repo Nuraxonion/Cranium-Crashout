@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -14,7 +15,16 @@ public class PlayerCombat : MonoBehaviour
     public float attackCooldown = 0.6f; // how long to wait between attacks
     public float comboResetTime = 1f;   // combo resets if you do not attack for this long
 
+    [Tooltip("Remember an attack click made shortly before the cooldown ends, and swing as soon as it does. Off = clicks during the cooldown are ignored.")]
+    public bool bufferAttackInput = true;
+    [Tooltip("How long before the cooldown ends a click is still remembered (s).")]
+    public float inputBufferTime = 0.2f;
+
+    // Never attack faster than the delayed hit check, so swings and hits stay in step.
+    public const float MinAttackCooldown = HitDelay;
+
     float nextAttackTime = 0f;
+    bool attackQueued;  // a buffered click waiting for the cooldown to end
     int comboStep = 0;
     float lastAttackTime;
     HeadLauncher headLauncher; // optional, so the throw click doesn't also swing the sword
@@ -48,7 +58,10 @@ public class PlayerCombat : MonoBehaviour
     {
         // dead players can't attack until they respawn
         if (health != null && health.IsDead)
+        {
+            attackQueued = false;
             return;
+        }
 
         // reset combo
         if (Time.time - lastAttackTime > comboResetTime)
@@ -59,17 +72,42 @@ public class PlayerCombat : MonoBehaviour
         // the attack button throws the head while aiming. IsAimHeld is read straight from the
         // input, so this holds no matter whether HeadLauncher updates before or after us.
         if (headLauncher != null && (headLauncher.IsAiming || headLauncher.IsAimHeld))
+        {
+            attackQueued = false;
             return;
+        }
 
-        // attack on the Attack action (left mouse / RT)
+        // attack on the Attack action (left mouse / RT); a click shortly before the cooldown ends is buffered
         if (GameInput.Attack.WasPressedThisFrame())
         {
             if (Time.time >= nextAttackTime)
             {
-                Attack();
-                nextAttackTime = Time.time + attackCooldown / BuffMultiplier(BuffType.AttackSpeed);
+                StartAttack();
+                return;
+            }
+            if (bufferAttackInput && nextAttackTime - Time.time <= inputBufferTime)
+            {
+                attackQueued = true;
             }
         }
+
+        if (attackQueued && Time.time >= nextAttackTime)
+        {
+            StartAttack();
+        }
+    }
+
+    void StartAttack()
+    {
+        attackQueued = false;
+        Attack();
+        // attack speed buff shortens the cooldown, never below the hit delay
+        float speed = BuffMultiplier(BuffType.AttackSpeed);
+        float cooldown = Mathf.Max(MinAttackCooldown, attackCooldown / speed);
+        nextAttackTime = Time.time + cooldown;
+
+        // TEMP debug (remove before merging): effective cooldown of every attack
+        Debug.Log("[PlayerCombat] Attack " + comboStep + ": cooldown " + cooldown.ToString("0.00") + " s (base " + attackCooldown.ToString("0.00") + " s, attack speed x" + speed.ToString("0.00") + ")");
     }
 
     void Attack()
@@ -92,13 +130,20 @@ public class PlayerCombat : MonoBehaviour
             animator.SetTrigger("Attack" + comboStep);
         }
 
-        // deal damage slightly later so it matches the hit moment in the animation
-        Invoke("DealDamage", HitDelay);
+        // deal damage slightly later so it matches the hit moment in the animation;
+        // the hit keeps its own combo step, even if the next swing has started by then
+        StartCoroutine(DealDamageAfterDelay(comboStep));
     }
 
-    void DealDamage()
+    IEnumerator DealDamageAfterDelay(int step)
     {
-        // an attack clicked just before dying still lands HitDelay later (Invoke); skip it
+        yield return new WaitForSeconds(HitDelay);
+        DealDamage(step);
+    }
+
+    void DealDamage(int step)
+    {
+        // an attack clicked just before dying still lands HitDelay later; skip it
         if (health != null && health.IsDead)
             return;
 
@@ -121,7 +166,7 @@ public class PlayerCombat : MonoBehaviour
         
         DamageInfo info = new DamageInfo();
         // third hit in the combo is stronger
-        info.amount = (comboStep == 3 ? damage * 2 : damage) * BuffMultiplier(BuffType.Damage);
+        info.amount = (step == 3 ? damage * 2 : damage) * BuffMultiplier(BuffType.Damage);
         info.sourcePosition = transform.position; // the target's front-only block checks against this
         info.attacker = gameObject;
         info.unblockable = false;
