@@ -4,15 +4,15 @@ using UnityEngine.Serialization;
 [CreateAssetMenu(fileName = "AttackSpeedCrystal", menuName = "Cranium Crashout/Items/Attack Speed Crystal")]
 public class AttackSpeedCrystal : ConsumableData
 {
+    [Tooltip("Attack cooldown is divided by this.")]
     [FormerlySerializedAs("multplier")] public float multiplier = 1.2f;
-    [Tooltip("Seconds.")] public float duration = 4f;
+    [Tooltip("Seconds. Using another one while active restarts the time.")] public float duration = 4f;
 
     public override void Use(GameObject user)
     {
-        PlayerCombat combat = Require<PlayerCombat>(user);
-        if (combat != null)
+        if (Require<PlayerCombat>(user) != null)
         {
-            combat.IncreaseAttackSpeed(multiplier, duration);
+            PlayerBuffs.For(user).Apply(BuffType.AttackSpeed, multiplier, duration);
         }
     }
 }

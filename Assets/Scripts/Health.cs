@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using UnityEngine;
 
 
@@ -141,24 +140,11 @@ public class Health : MonoBehaviour
         OnHealthChanged?.Invoke(currentHealth, maxHealth);
         IsDead = false;
     }
-    // Healing 
+    /// <summary>Heals up to max health. Does nothing while dead or at full health.</summary>
     public void Heal(float amount)
     {
-        if(IsDead) return;
-        currentHealth += amount;
+        if (IsDead || amount <= 0f || currentHealth >= maxHealth) return;
+        currentHealth = Mathf.Min(maxHealth, currentHealth + amount);
         OnHealthChanged?.Invoke(currentHealth, maxHealth);
     }
-    // Regeneration
-    public void HealOverTime(int amount, float interval, int ticks) =>
-        StartCoroutine(Regen(amount, interval, ticks));
-
-    IEnumerator Regen(int amount, float interval, int ticks)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            yield return new WaitForSeconds(interval);
-            Heal(amount);
-        }
-    }
-    
 }

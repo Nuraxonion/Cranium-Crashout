@@ -5,14 +5,13 @@ using UnityEngine.Serialization;
 public class MovementSpeedCrystal : ConsumableData
 {
     [FormerlySerializedAs("multplier")] public float multiplier = 1.3f;
-    [Tooltip("Seconds.")] public float duration = 5f;
+    [Tooltip("Seconds. Using another one while active restarts the time.")] public float duration = 5f;
 
     public override void Use(GameObject user)
     {
-        PlayerMovement movement = Require<PlayerMovement>(user);
-        if (movement != null)
+        if (Require<PlayerMovement>(user) != null)
         {
-            movement.IncreaseMovementSpeed(multiplier, duration);
+            PlayerBuffs.For(user).Apply(BuffType.MoveSpeed, multiplier, duration);
         }
     }
 }

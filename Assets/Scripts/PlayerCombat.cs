@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Collections;
 using UnityEngine;
 
 // player combat system (sword), third-person view
@@ -20,6 +19,7 @@ public class PlayerCombat : MonoBehaviour
     float lastAttackTime;
     HeadLauncher headLauncher; // optional, so the throw click doesn't also swing the sword
     Health health;             // optional, a dead player can't attack
+    PlayerBuffs buffs;         // optional, crystal buffs (attack speed, damage)
 
     /// <summary>Raised every time the hit check runs: sphere center, radius, and the targets that were hit. Used by CombatDebugDraw.</summary>
     public event System.Action<Vector3, float, List<Health>> OnAttackResolved;
@@ -67,7 +67,7 @@ public class PlayerCombat : MonoBehaviour
             if (Time.time >= nextAttackTime)
             {
                 Attack();
-                nextAttackTime = Time.time + attackCooldown;
+                nextAttackTime = Time.time + attackCooldown / BuffMultiplier(BuffType.AttackSpeed);
             }
         }
     }
@@ -121,7 +121,7 @@ public class PlayerCombat : MonoBehaviour
         
         DamageInfo info = new DamageInfo();
         // third hit in the combo is stronger
-        info.amount = comboStep == 3 ? damage * 2 : damage;
+        info.amount = (comboStep == 3 ? damage * 2 : damage) * BuffMultiplier(BuffType.Damage);
         info.sourcePosition = transform.position; // the target's front-only block checks against this
         info.attacker = gameObject;
         info.unblockable = false;
@@ -129,28 +129,17 @@ public class PlayerCombat : MonoBehaviour
         foreach (Health hp in targets)
         {
             hp.TakeDamage(info);
-            Debug.Log("Hit " + hp.name);
+            Debug.Log("Hit " + hp.name + " for " + info.amount);
         }
 
         OnAttackResolved?.Invoke(attackPoint.position, attackRange, new List<Health>(targets));
     }
-    public void IncreaseAttackSpeed(float amount, float duration) =>
-        StartCoroutine(ReduceAttackCD(amount, duration));
-
-    IEnumerator ReduceAttackCD(float amount, float duration)
+    // Buffs (crystals) multiply here; damage and attackCooldown themselves stay as the weapon / Inspector set them.
+    float BuffMultiplier(BuffType type)
     {
-            attackCooldown /= amount;
-            yield return new WaitForSeconds(duration);
-            attackCooldown *= amount;
-    }
-    public void IncreaseDamage(float amount, float duration) =>
-        StartCoroutine(ReduceAttackCD(amount, duration));
-
-    IEnumerator BoostDamage(float amount, float duration)
-    {
-        damage *= amount;
-        yield return new WaitForSeconds(duration);
-        damage /= amount;
+        if (buffs == null)
+            buffs = GetComponent<PlayerBuffs>(); // added on the first crystal use
+        return buffs != null ? buffs.Multiplier(type) : 1f;
     }
 
     // draws the red attack sphere in the editor when the player is selected
