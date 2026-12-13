@@ -1,11 +1,16 @@
-// Health Crystal.cs
 using UnityEngine;
 
-[CreateAssetMenu(fileName = "HealthCrystal", menuName = "Cranium Crashout/Items/ Health Crystal")]
-public class HealthCrystal : ItemData
+[CreateAssetMenu(fileName = "HealthCrystal", menuName = "Cranium Crashout/Items/Health Crystal")]
+public class HealthCrystal : ConsumableData
 {
     public int healAmount = 25;
 
-    public override void Use(GameObject user) =>
-        user.GetComponent<Health>().Heal(healAmount); 
+    public override void Use(GameObject user)
+    {
+        Health health = Require<Health>(user);
+        if (health != null)
+        {
+            health.Heal(healAmount);
+        }
+    }
 }

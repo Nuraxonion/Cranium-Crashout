@@ -8,7 +8,7 @@ public class ConsumableManager : MonoBehaviour
     [Tooltip("The Player root (holds Health, PlayerCombat, PlayerMovement): the object a used item acts on. Empty = found via the Health component in the parents.")]
     public GameObject itemUser;
 
-    ItemData heldItem;
+    ConsumableData heldItem;
     GameObject heldModel;
 
     void Update()
@@ -17,15 +17,15 @@ public class ConsumableManager : MonoBehaviour
             UseHeldItem();
     }
 
-    public bool TryPickUp(ItemData item)
+    public bool TryPickUp(ConsumableData item)
     {
         if (item == null || heldItem != null) return false; 
 
         heldItem = item;
 
-        if (item.modelPrefab != null && holdPoint != null)
+        if (item.model != null && holdPoint != null)
         {
-            heldModel = Instantiate(item.modelPrefab, holdPoint);
+            heldModel = Instantiate(item.model, holdPoint);
             foreach (var col in heldModel.GetComponentsInChildren<Collider>())
                 col.enabled = false;
         }

@@ -134,19 +134,19 @@ public class PlayerCombat : MonoBehaviour
 
         OnAttackResolved?.Invoke(attackPoint.position, attackRange, new List<Health>(targets));
     }
-    public void IncreaseAttackSpeed(float amount, int duration) =>
+    public void IncreaseAttackSpeed(float amount, float duration) =>
         StartCoroutine(ReduceAttackCD(amount, duration));
 
-    IEnumerator ReduceAttackCD(float amount, int duration)
+    IEnumerator ReduceAttackCD(float amount, float duration)
     {
             attackCooldown /= amount;
             yield return new WaitForSeconds(duration);
             attackCooldown *= amount;
     }
-    public void IncreaseDamage(float amount, int duration) =>
+    public void IncreaseDamage(float amount, float duration) =>
         StartCoroutine(ReduceAttackCD(amount, duration));
 
-    IEnumerator BoostDamage(float amount, int duration)
+    IEnumerator BoostDamage(float amount, float duration)
     {
         damage *= amount;
         yield return new WaitForSeconds(duration);

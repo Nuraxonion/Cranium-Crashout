@@ -1,12 +1,18 @@
-// AttackSpeedCrystal.cs
 using UnityEngine;
+using UnityEngine.Serialization;
 
-[CreateAssetMenu(fileName = "AttackSpeedCrystal", menuName = "Cranium Crashout/Items/ AttackSpeed Crystal")]
-public class AttackSpeedCrystal : ItemData
+[CreateAssetMenu(fileName = "AttackSpeedCrystal", menuName = "Cranium Crashout/Items/Attack Speed Crystal")]
+public class AttackSpeedCrystal : ConsumableData
 {
-    public float multplier = 1.2f;
-    public int duration = 4;
+    [FormerlySerializedAs("multplier")] public float multiplier = 1.2f;
+    [Tooltip("Seconds.")] public float duration = 4f;
 
-    public override void Use(GameObject user) =>
-        user.GetComponent<PlayerCombat>().IncreaseAttackSpeed(multplier,duration);
+    public override void Use(GameObject user)
+    {
+        PlayerCombat combat = Require<PlayerCombat>(user);
+        if (combat != null)
+        {
+            combat.IncreaseAttackSpeed(multiplier, duration);
+        }
+    }
 }

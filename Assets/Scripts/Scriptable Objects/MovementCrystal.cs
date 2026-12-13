@@ -1,12 +1,18 @@
-// MovementSpeedCrystal .cs
 using UnityEngine;
+using UnityEngine.Serialization;
 
-[CreateAssetMenu(fileName = "MovementSpeedCrystal", menuName = "Cranium Crashout/Items/ MovementSpeed Crystal")]
-public class MovementSpeedCrystal : ItemData
+[CreateAssetMenu(fileName = "MovementSpeedCrystal", menuName = "Cranium Crashout/Items/Movement Speed Crystal")]
+public class MovementSpeedCrystal : ConsumableData
 {
-    public float multplier = 1.3f;
-    public int duration = 5;
+    [FormerlySerializedAs("multplier")] public float multiplier = 1.3f;
+    [Tooltip("Seconds.")] public float duration = 5f;
 
-    public override void Use(GameObject user) =>
-        user.GetComponent<PlayerMovement>().IncreaseMovementSpeed(multplier,duration);
+    public override void Use(GameObject user)
+    {
+        PlayerMovement movement = Require<PlayerMovement>(user);
+        if (movement != null)
+        {
+            movement.IncreaseMovementSpeed(multiplier, duration);
+        }
+    }
 }

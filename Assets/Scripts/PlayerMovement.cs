@@ -312,10 +312,10 @@ private void CheckInput(Vector3 input, bool blockHeld)
         _sprintToggled = false;
         _crouchToggled = false;
     }
-    public void IncreaseMovementSpeed(float amount, int duration) =>
+    public void IncreaseMovementSpeed(float amount, float duration) =>
         StartCoroutine(IncreaseSpeed(amount, duration));
 
-    IEnumerator IncreaseSpeed(float amount, int duration)
+    IEnumerator IncreaseSpeed(float amount, float duration)
     {
         walkSpeed*= amount;
         runSpeed *= amount;
