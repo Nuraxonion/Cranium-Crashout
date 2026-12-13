@@ -634,6 +634,7 @@ GameObject:
   - component: {fileID: -5888711624120575254}
   - component: {fileID: 7575375975878359028}
   - component: {fileID: 3642486969655620372}
+  - component: {fileID: 4729384756102938475}
   m_Layer: 0
   m_Name: Systems
   m_TagString: Untagged
@@ -1152,3 +1153,26 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 6373635425480499309, guid: 57181d9f6aa32ca42b313acb9ecc218a, type: 3}
   m_PrefabInstance: {fileID: 5205026241037947039}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &4729384756102938475
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8870347911760384723}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a02cf4f9ab184bc69025b8c06cf93be4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerOutline
+  color: {r: 1, g: 0.92, b: 0.016, a: 1}
+  opacity: 0.9
+  thickness: 0.35
+  softness: 0.15
+  fill: 0.15
+  depthOffset: 0
+  playerTag: Player
+  bodyName: Body
+  includeHead: 1
+  maskShader: {fileID: 4800000, guid: 19f7dd00db6b44529839c448b075634b, type: 3}
+  outlineShader: {fileID: 4800000, guid: 7abee165662d47ed9bf3d01abf51f4cd, type: 3}
