@@ -12,7 +12,7 @@ public class LoadingScreen : MonoBehaviour
 {
     [Header("Parts")]
     [SerializeField] private TMP_Text tipText;
-    [Tooltip("The rolling skull (placeholder: any image).")]
+    [Tooltip("The rolling skull icon.")]
     [SerializeField] private RectTransform skull;
     [Tooltip("Bar that grows from left to right. Its pivot X must be 0.")]
     [SerializeField] private RectTransform progressFill;

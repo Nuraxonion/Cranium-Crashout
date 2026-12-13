@@ -9,7 +9,7 @@ using UnityEngine;
 [RequireComponent(typeof(CanvasGroup))]
 public class SaveIndicator : MonoBehaviour
 {
-    [Tooltip("Rotates while visible (placeholder skull).")]
+    [Tooltip("The skull icon; rotates while visible.")]
     [SerializeField] private RectTransform skull;
     [SerializeField] private float rollSpeed = -240f;
     [SerializeField, Min(0f)] private float fadeInTime = 0.2f;

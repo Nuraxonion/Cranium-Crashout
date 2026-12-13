@@ -19,6 +19,7 @@ public static class MenuPrefabBuilder
     const string PrefabPath = PrefabFolder + "/SettingsPanel.prefab";
     const string MenuButtonPath = PrefabFolder + "/MenuButton.prefab";
     const string TitleFontPath = "Assets/Fonts/GermaniaOne SDF.asset";
+    const string SkullIconPath = "Assets/Textures/UI/SkullIcon.png";
     const string LogPrefix = "[MenuPrefabBuilder] ";
 
     static readonly Color TextColor = new Color(0.9f, 0.86f, 0.78f, 1f);
@@ -39,6 +40,7 @@ public static class MenuPrefabBuilder
     const string GamepadHints = "D-Pad  Select / Change      LB/RB  Tab      B  Back";
 
     static Sprite knobSprite;
+    static Sprite skullSprite;
     static TMP_FontAsset titleFont;
 
     [MenuItem("Tools/Cranium Crashout/Build Settings Panel")]
@@ -96,6 +98,12 @@ public static class MenuPrefabBuilder
             Debug.LogWarning(LogPrefix + "Title font not found at " + TitleFontPath + "; using the TMP default.");
         }
         knobSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+        skullSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SkullIconPath);
+        if (skullSprite == null)
+        {
+            Debug.LogWarning(LogPrefix + "Skull icon not found at " + SkullIconPath + " (import it as Sprite); using the knob placeholder.");
+            skullSprite = knobSprite;
+        }
         return menuButtonPrefab;
     }
 
@@ -286,7 +294,7 @@ public static class MenuPrefabBuilder
         return toast;
     }
 
-    // Bottom-right "Saving…" with a rolling placeholder skull.
+    // Bottom-right "Saving…" with a rolling skull icon.
     static void CreateSaveIndicator(Transform parent)
     {
         RectTransform rect = CreateUI("SaveIndicator", parent);
@@ -303,7 +311,7 @@ public static class MenuPrefabBuilder
         text.rectTransform.offsetMax = new Vector2(-64f, 0f);
 
         Image skull = CreateUI("Skull", rect).gameObject.AddComponent<Image>();
-        skull.sprite = knobSprite;
+        skull.sprite = skullSprite;
         skull.color = AmberColor;
         skull.raycastTarget = false;
         Place(skull.rectTransform, new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-24f, 0f), new Vector2(40f, 40f));
@@ -1400,7 +1408,7 @@ public static class MenuPrefabBuilder
         row.gameObject.AddComponent<Image>().color = Invisible;
 
         Image skull = CreateUI("Skull", row).gameObject.AddComponent<Image>();
-        skull.sprite = knobSprite;
+        skull.sprite = skullSprite;
         skull.color = AmberColor;
         skull.raycastTarget = false;
         Place(skull.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(26f, 26f));
@@ -1557,7 +1565,7 @@ public static class MenuPrefabBuilder
         hitArea.color = Invisible;
 
         skull = CreateUI("Skull", row).gameObject.AddComponent<Image>();
-        skull.sprite = knobSprite;
+        skull.sprite = skullSprite;
         skull.color = AmberColor;
         skull.raycastTarget = false;
         Place(skull.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(32f, 32f));
