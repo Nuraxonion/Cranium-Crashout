@@ -126,11 +126,25 @@ public class LootChest : MonoBehaviour
 
         // weapons use the normal weapon pickup, so the Isaac swap works
         WeaponData weapon = item as WeaponData;
-        if (weapon != null && weaponPickupPrefab != null)
+        if (weapon != null)
         {
-            WeaponPickup pickup = Instantiate(weaponPickupPrefab, position, Quaternion.identity);
-            pickup.weapon = weapon;
-            return pickup.gameObject;
+            if (weaponPickupPrefab != null)
+            {
+                WeaponPickup pickup = Instantiate(weaponPickupPrefab, position, Quaternion.identity);
+                pickup.weapon = weapon;
+                return pickup.gameObject;
+            }
+
+            // no prefab assigned: still give the weapon, as a placeholder cube that swaps like the real pickup
+            Debug.LogWarning(name + ": Weapon Pickup Prefab is not assigned, so " + item.itemName +
+                             " appears as a placeholder cube. Assign Assets/Prefabs/Weapons/WeaponPickup.prefab on this chest.", this);
+            GameObject placeholder = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            placeholder.name = "WeaponPickup (placeholder)";
+            placeholder.transform.position = position;
+            placeholder.transform.localScale = Vector3.one * 0.4f;
+            placeholder.GetComponent<Collider>().isTrigger = true;
+            placeholder.AddComponent<WeaponPickup>().weapon = weapon;
+            return placeholder;
         }
 
         // keys and story items: their model, or a small yellow cube for now

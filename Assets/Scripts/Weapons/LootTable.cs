@@ -20,11 +20,16 @@ public class LootTable : ScriptableObject
     // so the same chest always gets the same item.
     public ItemData Roll(System.Random rng)
     {
+        if (entries == null)
+        {
+            return null;
+        }
+
         // add up all weights
         int total = Mathf.Max(0, emptyWeight);
         foreach (Entry e in entries)
         {
-            if (e.item != null && e.weight > 0)
+            if (e != null && e.item != null && e.weight > 0)
             {
                 total += e.weight;
             }
@@ -46,7 +51,7 @@ public class LootTable : ScriptableObject
 
         foreach (Entry e in entries)
         {
-            if (e.item == null || e.weight <= 0)
+            if (e == null || e.item == null || e.weight <= 0)
             {
                 continue;
             }
