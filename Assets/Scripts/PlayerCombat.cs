@@ -105,9 +105,6 @@ public class PlayerCombat : MonoBehaviour
         float speed = BuffMultiplier(BuffType.AttackSpeed);
         float cooldown = Mathf.Max(MinAttackCooldown, attackCooldown / speed);
         nextAttackTime = Time.time + cooldown;
-
-        // TEMP debug (remove before merging): effective cooldown of every attack
-        Debug.Log("[PlayerCombat] Attack " + comboStep + ": cooldown " + cooldown.ToString("0.00") + " s (base " + attackCooldown.ToString("0.00") + " s, attack speed x" + speed.ToString("0.00") + ")");
     }
 
     void Attack()
