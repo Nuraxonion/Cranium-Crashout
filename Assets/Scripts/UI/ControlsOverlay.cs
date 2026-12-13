@@ -156,6 +156,7 @@ public class ControlsOverlay : MonoBehaviour
                 Entry("Block", Label(GameInput.Block, group), key, hold: true),
                 ThrowEntry(group, key),
                 Entry("Respawn head", Label(GameInput.RespawnHead, group), key),
+                Entry("Use item", Label(GameInput.UseItem, group), key),
             },
             new List<string>
             {

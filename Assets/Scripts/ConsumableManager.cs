@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class ConsumableManager : MonoBehaviour
 {
@@ -13,8 +12,12 @@ public class ConsumableManager : MonoBehaviour
 
     void Update()
     {
-        if (Keyboard.current != null && Keyboard.current.digit1Key.wasPressedThisFrame)
-            UseHeldItem();
+        // UseItem lives in the Player map, which the pause menu switches off. A scene load does not, so check it here.
+        if (!GameInput.UseItem.WasPressedThisFrame()) return;
+        if (PauseController.IsPausedNow) return;
+        if (SceneLoader.Instance != null && SceneLoader.Instance.IsLoading) return;
+
+        UseHeldItem();
     }
 
     public bool TryPickUp(ConsumableData item)
@@ -46,6 +49,8 @@ public class ConsumableManager : MonoBehaviour
     void UseHeldItem()
     {
         if (heldItem == null) return;
+        Health health = ItemUser.GetComponent<Health>();
+        if (health != null && health.IsDead) return; // keep the item, a dead player can't use it
 
         heldItem.Use(ItemUser);
         heldItem = null;
