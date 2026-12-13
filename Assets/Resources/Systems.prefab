@@ -635,6 +635,7 @@ GameObject:
   - component: {fileID: 7575375975878359028}
   - component: {fileID: 3642486969655620372}
   - component: {fileID: 4729384756102938475}
+  - component: {fileID: 5829174630284716391}
   m_Layer: 0
   m_Name: Systems
   m_TagString: Untagged
@@ -1176,3 +1177,21 @@ MonoBehaviour:
   includeHead: 1
   maskShader: {fileID: 4800000, guid: 19f7dd00db6b44529839c448b075634b, type: 3}
   outlineShader: {fileID: 4800000, guid: 7abee165662d47ed9bf3d01abf51f4cd, type: 3}
+--- !u!114 &5829174630284716391
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8870347911760384723}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68b41b2de106458fae1414f6f3651e7a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerItemsSetup
+  playerTag: Player
+  bodyName: Body
+  triggerRadius: 0.66
+  triggerHeight: 2.93
+  addPlayerWeapon: 1
+  startWeapon: {fileID: 11400000, guid: e40bd4df06f700643bdd12f386a5e4bb, type: 2}

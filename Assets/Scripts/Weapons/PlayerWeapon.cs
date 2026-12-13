@@ -26,11 +26,22 @@ public class PlayerWeapon : MonoBehaviour
     public WeaponData Swap(WeaponData newWeapon)
     {
         WeaponData oldWeapon = currentWeapon;
-        currentWeapon = newWeapon;
-        ApplyStats();
+        Equip(newWeapon);
 
         Debug.Log("Picked up: " + newWeapon.weaponName);
         return oldWeapon;
+    }
+
+    // Sets the current weapon and gives its stats to PlayerCombat (start weapon, pickups, later a loaded save).
+    // Works before and after Start.
+    public void Equip(WeaponData weapon)
+    {
+        currentWeapon = weapon;
+        if (combat == null)
+        {
+            combat = GetComponentInChildren<PlayerCombat>();
+        }
+        ApplyStats();
     }
 
     // copy the weapon's numbers into PlayerCombat
