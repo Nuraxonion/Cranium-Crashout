@@ -25,6 +25,9 @@ public class ConsumablePickup : MonoBehaviour
         if (pickup.transform.IsChildOf(consumableManager.transform.root)) return;
 
         if (consumableManager.TryPickUp(pickup.item))
+        {
+            ItemProgress.MarkCollected(pickup); // stays gone after loading a save
             Destroy(pickup.gameObject);
+        }
     }
 }

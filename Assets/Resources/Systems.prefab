@@ -636,6 +636,7 @@ GameObject:
   - component: {fileID: 3642486969655620372}
   - component: {fileID: 4729384756102938475}
   - component: {fileID: 5829174630284716391}
+  - component: {fileID: 7316520948175302846}
   m_Layer: 0
   m_Name: Systems
   m_TagString: Untagged
@@ -858,7 +859,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d67e99d630f05f74abf40fe9a9ebfbf8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SaveManager
-  allowTestLevelSaves: 0
+  allowTestLevelSaves: 1
 --- !u!1 &9205227325735378505
 GameObject:
   m_ObjectHideFlags: 0
@@ -1195,3 +1196,17 @@ MonoBehaviour:
   triggerHeight: 2.93
   addPlayerWeapon: 1
   startWeapon: {fileID: 11400000, guid: e40bd4df06f700643bdd12f386a5e4bb, type: 2}
+--- !u!114 &7316520948175302846
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8870347911760384723}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff31b66ab6494072a98043276522174c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ItemProgress
+  registry: {fileID: 11400000, guid: 4bbc079ad26b498d8e78272806e2b242, type: 2}
+  playerTag: Player

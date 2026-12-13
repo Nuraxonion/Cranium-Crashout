@@ -10,8 +10,9 @@ using UnityEngine.SceneManagement;
 ///   New Game / Load, used by every save until another slot is loaded. Returning to the main
 ///   menu clears it.
 /// - A save stores where to continue (level + checkpoint), the playtime, the time, a name and a
-///   small UI-free picture (<see cref="ScreenshotCapture"/>). No world state: loading starts the
-///   level fresh (enemies and puzzles reset) and puts the player at the saved checkpoint.
+///   small UI-free picture (<see cref="ScreenshotCapture"/>), and the items (<see cref="ItemProgress"/>:
+///   collected crystals, opened chests, held crystal, weapon). Loading starts the level fresh (enemies
+///   and puzzles reset), puts the player at the saved checkpoint and restores the items.
 /// - Autosaves when the player reaches a new checkpoint (<see cref="RespawnManager.CheckpointReached"/>)
 ///   and right after a new game starts.
 /// - Playtime is counted here (<see cref="PlaytimeTracker"/>).
@@ -150,7 +151,7 @@ public class SaveManager : MonoBehaviour
         CurrentSlot = slot;
         currentName = CleanName(name);
         playtime.Reset(0d);
-        BeginLoad(SceneNames.FirstLevel, "", "new game");
+        BeginLoad(SceneNames.FirstLevel, "", "new game", new ItemProgress.State());
         return true;
     }
 
@@ -199,7 +200,8 @@ public class SaveManager : MonoBehaviour
         if (next != null)
         {
             Debug.Log($"SaveManager: '{current}' finished, continuing with '{next}'.");
-            BeginLoad(next, "", saving ? "level start" : null);
+            // the held crystal, weapon, pickups and chests carry over into the next level
+            BeginLoad(next, "", saving ? "level start" : null, ItemProgress.Instance != null ? ItemProgress.Instance.Capture() : null);
             return true;
         }
 
@@ -236,12 +238,16 @@ public class SaveManager : MonoBehaviour
         {
             playtime.Reset(data.playtimeSeconds);
         }
-        BeginLoad(data.scene, data.checkpointId, null);
+        BeginLoad(data.scene, data.checkpointId, null, ItemProgress.FromSave(data));
         return true;
     }
 
-    private void BeginLoad(string sceneName, string checkpointId, string saveOnArrival)
+    private void BeginLoad(string sceneName, string checkpointId, string saveOnArrival, ItemProgress.State items)
     {
+        if (ItemProgress.Instance != null)
+        {
+            ItemProgress.Instance.BeginLoad(items);
+        }
         pendingScene = sceneName;
         pendingCheckpointId = checkpointId ?? "";
         pendingSaveReason = saveOnArrival;
@@ -298,6 +304,12 @@ public class SaveManager : MonoBehaviour
                 respawnManager.PlaceAtCheckpoint(checkpoint);
                 Debug.Log($"SaveManager: player placed at checkpoint '{checkpointId}'.");
             }
+        }
+
+        // after PlayerItemsSetup (sceneLoaded): a saved weapon replaces the start weapon
+        if (ItemProgress.Instance != null)
+        {
+            ItemProgress.Instance.ApplyToScene();
         }
 
         if (saveReason != null)
@@ -462,6 +474,10 @@ public class SaveManager : MonoBehaviour
             savedAtUtc = DateTime.UtcNow.ToString("o"),
             gameVersion = Application.version,
         };
+        if (ItemProgress.Instance != null)
+        {
+            ItemProgress.Instance.WriteTo(data);
+        }
         return Write(data, ScreenshotCapture.CaptureJpg(), reason);
     }
 

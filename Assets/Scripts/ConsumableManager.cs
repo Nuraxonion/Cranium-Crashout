@@ -10,6 +10,9 @@ public class ConsumableManager : MonoBehaviour
     ConsumableData heldItem;
     GameObject heldModel;
 
+    /// <summary>The crystal held right now (null = none). Saved by ItemProgress.</summary>
+    public ConsumableData HeldItem => heldItem;
+
     void Update()
     {
         // UseItem lives in the Player map, which the pause menu switches off. A scene load does not, so check it here.
