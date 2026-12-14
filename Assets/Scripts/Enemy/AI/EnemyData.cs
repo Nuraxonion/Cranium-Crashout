@@ -40,13 +40,19 @@ public class EnemyData : ScriptableObject
     [Tooltip("Full opening angle of the sight cone (degrees).")]
     [Range(0f, 360f)] public float sightAngle = 110f;
 
-    [Tooltip("Height of the eyes above the enemy's pivot (m). Sight raycasts start here.")]
-    public float eyeHeight = 0.6f;
+    [Tooltip("Height of the eyes above the enemy's feet (m), i.e. above the NavMesh. Sight raycasts start here. " +
+             "About head height, so the enemy sees over tables and chairs.")]
+    public float eyeHeight = 1.6f;
+
+    [Tooltip("The sight ray aims this far below the top of the player's collider (m), i.e. at the upper body.")]
+    public float sightAimBelowTop = 0.3f;
 
     [Tooltip("The player is noticed from any angle within this distance, if nothing blocks the view (m).")]
     public float proximityRadius = 2.5f;
 
-    [Tooltip("Layers that block the view. The player must be on one of them too, or it counts as never blocked.")]
+    [Tooltip("Layers that block the view: walls and solid level geometry (Default, Environment). " +
+             "Leave Props (tables, chairs) out so enemies see over them. " +
+             "The player must be on one of these layers too, or it counts as never blocked.")]
     public LayerMask sightBlockers = 1 << 0; // Default
 
     [Tooltip("Pause between noticing the player and attacking (s). The '!' shows during it.")]
@@ -55,15 +61,28 @@ public class EnemyData : ScriptableObject
     [Tooltip("How long the '!' stays above the head (s).")]
     public float alertIndicatorDuration = 1f;
 
-    [Tooltip("Allies within this distance join the fight when this enemy notices the player (m).")]
+    [Tooltip("Allies within this distance join the fight when this enemy notices the player (m). " +
+             "Only allies with a clear view of this enemy (nothing on sightBlockers in between) hear it.")]
     public float groupAlertRadius = 5f;
 
     [Header("Leash")]
     [Tooltip("The enemy gives up when the player is further than this from the enemy's spawn point (m).")]
     public float leashRadius = 10f;
 
-    [Tooltip("The enemy gives up when it hasn't seen the player for this long (s).")]
+    [Tooltip("The enemy gives up when it hasn't seen the player for this long (s). " +
+             "Until then it runs to the last known position and searches there.")]
     public float lostSightTimeout = 5f;
+
+    [Header("Search (lost sight in combat)")]
+    [Tooltip("Out of sight for this long before the enemy stops fighting and goes to the last known position (s). " +
+             "Stops a wind-up from breaking when the player is hidden for a frame or two.")]
+    public float searchStartDelay = 0.3f;
+
+    [Tooltip("Speed while running to the last known position (m/s).")]
+    public float searchSpeed = 3.5f;
+
+    [Tooltip("How fast the enemy looks around at the last known position (degrees per second).")]
+    public float searchTurnSpeed = 120f;
 
     [Header("Melee attack")]
     [Tooltip("The wind-up starts when the player is this close (m).")]

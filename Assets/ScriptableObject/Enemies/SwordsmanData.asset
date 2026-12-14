@@ -22,16 +22,16 @@ MonoBehaviour:
   wanderPauseMax: 5
   sightRange: 12
   sightAngle: 110
-  eyeHeight: 0.6
+  eyeHeight: 1.6
   proximityRadius: 2.5
   sightBlockers:
     serializedVersion: 2
-    m_Bits: 1
+    m_Bits: 129
   reactionDelay: 0.3
   alertIndicatorDuration: 1
   groupAlertRadius: 5
-  leashRadius: 10
-  lostSightTimeout: 5
+  leashRadius: 25
+  lostSightTimeout: 10
   attackRange: 2
   attackDamage: 15
   attackHitRadius: 1
