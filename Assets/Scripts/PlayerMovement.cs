@@ -4,6 +4,8 @@ using UnityEngine;
 /// Camera-relative movement with combat-aware rotation:
 /// free movement turns toward the walk direction; aiming the head, blocking and attacking
 /// face the camera's yaw instead, so WASD strafes and walks backwards during them.
+/// While the head is detached (thrown or knocked off) none of this faces the camera: the body
+/// keeps its facing, or follows the walk direction, and attacks and blocks go that way.
 /// Standing still outside combat never turns the body, so the camera can orbit freely.
 /// </summary>
 [RequireComponent(typeof(CharacterController))]
@@ -39,7 +41,7 @@ public class PlayerMovement : MonoBehaviour
     private CharacterController _characterController;
     private Health _health;
     private PlayerBuffs _buffs; // crystal buffs (movement speed), added on first use
-    private HeadLauncher _headLauncher; // optional: while it aims, the body faces the camera
+    private HeadLauncher _headLauncher; // optional: while it aims, the body faces the camera; also tells whether the head is attached
     private PlayerCombat _playerCombat; // optional: during an attack, the body faces the camera
 
     private bool _canMove = true;
@@ -169,7 +171,9 @@ private void CheckInput(Vector3 input, bool blockHeld)
         // needs the body to face where the camera aims.
         bool isAiming = _headLauncher != null && _headLauncher.IsAiming;
 
-        if (isAiming || blockHeld || IsInAttackFacing())
+        // With the head detached the camera follows the head, so facing it makes no sense: skip to
+        // the normal rotation below (walk direction when moving, no turn when standing).
+        if (!HeadIsDetached() && (isAiming || blockHeld || IsInAttackFacing()))
         {
             float speed = combatTurnSpeed;
 
@@ -231,10 +235,19 @@ private void CheckInput(Vector3 input, bool blockHeld)
     /// Called by PlayerCombat right before the hit check reads the attack point. Snaps any
     /// angle the deadline turn hasn't covered yet (normally none), so the swing always goes
     /// where the camera looks, whatever order Update and the delayed hit check run in.
+    /// Not while the head is detached: then the swing goes where the body faces.
     /// </summary>
     private void FaceCameraNow()
     {
+        if (HeadIsDetached()) return;
         TurnTowardCamera(360f);
+    }
+
+    /// <summary>True while the head is thrown or knocked off. False if there is no head set up.</summary>
+    private bool HeadIsDetached()
+    {
+        HeadController head = _headLauncher != null ? _headLauncher.HeadController : null;
+        return head != null && !head.IsAttached;
     }
 
     /// <summary>Pushes the player horizontally. force is a velocity (m/s) that fades out.</summary>
