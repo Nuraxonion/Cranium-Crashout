@@ -17,6 +17,10 @@ public abstract class EnemyBase : MonoBehaviour
     const int WanderSampleAttempts = 10;
     // How far NavMesh.SamplePosition may look for the closest NavMesh spot to a wanted point (m).
     const float NavMeshSampleDistance = 2f;
+    // Return counts as "home" within this distance, so two enemies sharing a home can't block each other forever.
+    const float ReturnArriveDistance = 1.5f;
+    // Return ends after this long at the latest (stuck on another enemy or an obstacle).
+    const float ReturnTimeout = 8f;
     // Line segments of the sight cone's arc in the gizmo.
     const int GizmoArcSegments = 24;
     const string PlayerTag = "Player";
@@ -47,6 +51,9 @@ public abstract class EnemyBase : MonoBehaviour
 
     public EnemyData Data => data;
 
+    /// <summary>Which attack slots this enemy uses. Melee unless a ranged enemy overrides it.</summary>
+    public virtual AttackKind AttackKind => AttackKind.Melee;
+
     protected NavMeshAgent Agent { get; private set; }
     protected Health TargetHealth { get; private set; }
     protected Transform Target => TargetHealth != null ? TargetHealth.transform : null;
@@ -58,6 +65,7 @@ public abstract class EnemyBase : MonoBehaviour
     private Health health;
     private Collider targetCollider;
     private Vector3 spawnPoint;
+    private float returnStartTime;
 
     // Wander
     private bool wanderMoving;
@@ -221,6 +229,7 @@ public abstract class EnemyBase : MonoBehaviour
     {
         aggroPending = false;
         SetState(EnemyState.Return);
+        returnStartTime = Time.time;
         MoveTo(spawnPoint, data.walkSpeed);
     }
 
@@ -281,9 +290,19 @@ public abstract class EnemyBase : MonoBehaviour
 
     private void TickReturn()
     {
-        // No detection on the way home. Being hit still counts (see HandleDamaged).
-        if (Flat(spawnPoint - transform.position).magnitude <= data.arriveDistance
-            || (AgentReady && !Agent.pathPending && Agent.remainingDistance <= Agent.stoppingDistance))
+        // On the way home the enemy notices the player again, but only inside its leash area:
+        // outside it, Combat would send it straight home again (no back and forth at the edge).
+        // Being hit always counts (see HandleDamaged).
+        if (Target != null && Flat(Target.position - spawnPoint).magnitude <= data.leashRadius && CanDetectTarget())
+        {
+            BeginAggro(alertAllies: true);
+            return;
+        }
+
+        bool home = Flat(spawnPoint - transform.position).magnitude <= Mathf.Max(data.arriveDistance, ReturnArriveDistance)
+            || (AgentReady && !Agent.pathPending && Agent.remainingDistance <= Agent.stoppingDistance);
+        bool timedOut = Time.time - returnStartTime >= ReturnTimeout;
+        if (home || timedOut)
         {
             EnterWander();
         }
@@ -642,6 +661,21 @@ public abstract class EnemyBase : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ public API
+
+    /// <summary>
+    /// Makes the current position the enemy's home (wander area and leash centre). For enemies dragged
+    /// into the scene during Play mode: Unity creates them where the drag starts, so their home is wrong.
+    /// </summary>
+    [ContextMenu("Set home to current position")]
+    public void SetHomeToCurrentPosition()
+    {
+        spawnPoint = transform.position;
+        if (State == EnemyState.Return)
+        {
+            EnterWander();
+        }
+        Debug.Log(name + ": home set to " + spawnPoint, this);
+    }
 
     /// <summary>Stuns the enemy (no damage), e.g. when hit by the thrown head.</summary>
     public void Stun(float duration)
