@@ -7,6 +7,21 @@ public class Arrow : MonoBehaviour
 {
     float damage;
 
+    void OnEnable()
+    {
+        RespawnManager.PlayerRespawned += Remove; // no arrows left in the air after a respawn
+    }
+
+    void OnDisable()
+    {
+        RespawnManager.PlayerRespawned -= Remove;
+    }
+
+    void Remove()
+    {
+        Destroy(gameObject);
+    }
+
     // the archer calls this right after creating the arrow
     public void Setup(float speed, float arrowDamage)
     {

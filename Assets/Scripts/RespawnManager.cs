@@ -9,6 +9,16 @@ public class RespawnManager : MonoBehaviour
    /// <summary>Raised when a new checkpoint becomes the respawn point (the save system autosaves here).</summary>
    public event Action<Checkpoint> CheckpointReached;
 
+   /// <summary>
+   /// Raised when the player is teleported back after dying, while the screen is still black
+   /// (e.g. arrows still in flight remove themselves). Static, so listeners need no reference.
+   /// </summary>
+   public static event Action PlayerRespawned;
+
+   // Static events survive Play mode with domain reload off: start each Play session empty.
+   [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+   static void ResetStatics() => PlayerRespawned = null;
+
    /// <summary>The checkpoint the player respawns at; null = the level start.</summary>
    public Checkpoint CurrentCheckpoint => currentCheckpoint;
    [SerializeField] private Health health;
@@ -123,6 +133,7 @@ public class RespawnManager : MonoBehaviour
        Quaternion rot = currentCheckpoint ? currentCheckpoint.RespawnLocation.rotation : startRotation;
        Debug.unityLogger.Log($"Player Respawned {currentCheckpoint} pos : {pos} rot : {rot}");
        MoveTo(pos, rot);
+       PlayerRespawned?.Invoke();
 
        // One more covered frame, so the reattached head, the snapped camera and the
        // CharacterController have all settled before anything becomes visible.

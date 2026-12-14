@@ -550,10 +550,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 6013958765577454158, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 413727250}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
 --- !u!1001 &368582767
 PrefabInstance:
@@ -612,28 +609,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
---- !u!1 &413727249 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 6013958765577454158, guid: 07bff4fa15d13ba4dac8136dafcaa19c, type: 3}
-  m_PrefabInstance: {fileID: 321424290}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &413727250
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 413727249}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b0267d6d0a827a7478b54322fce08ef6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WeaponDropper
-  pickupPrefab: {fileID: 4602981060976175713, guid: 939879e7a0a5ca64dbb8e9caac75be86, type: 3}
-  possibleWeapons:
-  - {fileID: 11400000, guid: 8b4655542fc8e514d8a566448b270417, type: 2}
-  - {fileID: 11400000, guid: e40bd4df06f700643bdd12f386a5e4bb, type: 2}
-  dropChance: 0.5
 --- !u!1 &425541842
 GameObject:
   m_ObjectHideFlags: 0

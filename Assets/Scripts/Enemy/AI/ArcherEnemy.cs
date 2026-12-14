@@ -18,6 +18,9 @@ public class ArcherEnemy : EnemyBase
 
     ArcherData archerData;
 
+    // archers have their own attack slots, so swordsmen don't wait for an aiming archer
+    public override AttackKind AttackKind => AttackKind.Ranged;
+
     protected override void Awake()
     {
         base.Awake();
@@ -112,7 +115,7 @@ public class ArcherEnemy : EnemyBase
     {
         SetTelegraph(false);
 
-        if (shootPoint != null && arrowPrefab != null)
+        if (shootPoint != null && arrowPrefab != null && Target != null)
         {
             // aim at the middle of the player's body
             Vector3 aim = Target.position;
@@ -124,11 +127,21 @@ public class ArcherEnemy : EnemyBase
 
             Vector3 direction = aim - shootPoint.position;
             GameObject arrow = Instantiate(arrowPrefab, shootPoint.position, Quaternion.LookRotation(direction));
-            arrow.GetComponent<Arrow>().Setup(archerData.arrowSpeed, Data.attackDamage);
+            Arrow arrowScript = arrow.GetComponent<Arrow>();
+            if (arrowScript != null)
+            {
+                arrowScript.Setup(archerData.arrowSpeed, Data.attackDamage);
+            }
+            else
+            {
+                // wrong prefab assigned: warn instead of crashing, and don't leave a frozen arrow behind
+                Debug.LogWarning(name + ": the Arrow Prefab has no Arrow script, so nothing is shot.", this);
+                Destroy(arrow);
+            }
         }
-        else
+        else if (shootPoint == null || arrowPrefab == null)
         {
-            Debug.LogWarning(name + ": Shoot Point or Arrow Prefab is empty!");
+            Debug.LogWarning(name + ": Shoot Point or Arrow Prefab is empty!", this);
         }
 
         // let other enemies attack now, and rest for a moment
