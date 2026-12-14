@@ -64,6 +64,8 @@ public class HeadLauncher : MonoBehaviour
     [SerializeField] private Rigidbody Head;
     [SerializeField] private float headDistance = 1.5f;
     [SerializeField] private float headHeight = 0.4f;
+    [Tooltip("Option \"Head camera looks at body\": the height on the body (m above Body Target) the head camera looks at once the head has landed.")]
+    [SerializeField] private float headCameraLookAtHeight = 1f;
 
     [Header("References")]
     [SerializeField] private HeadController headController;
@@ -160,6 +162,8 @@ public class HeadLauncher : MonoBehaviour
 
     private void Update()
     {
+        UpdateHeadCameraLookAt();
+
         if (headController == null)
         {
             SetAiming(false);
@@ -324,6 +328,23 @@ public class HeadLauncher : MonoBehaviour
     /// <summary>The aim camera framing, from the Aim framing fields (read live every frame).</summary>
     private CameraFraming AimFraming =>
         new CameraFraming(aimCameraDistance, aimCameraHeight, aimShoulderOffset, aimCameraPitchOffset, aimMaxLookUp);
+
+    /// <summary>
+    /// Option "Head camera looks at body": once a detached head has landed, the head camera turns
+    /// toward the body and ignores mouse/stick. During the flight, with the head on, or with the
+    /// option off: free look. Checked every frame, so changing the option in the pause menu applies at once.
+    /// </summary>
+    private void UpdateHeadCameraLookAt()
+    {
+        if (cameraRig == null)
+        {
+            return;
+        }
+        bool lockOn = LookSettings.HeadCameraLooksAtBody && bodyTarget != null
+            && headController != null && !headController.IsAttached && headController.HasLanded;
+        cameraRig.LookAtHeight = headCameraLookAtHeight;
+        cameraRig.LookAtTarget = lockOn ? bodyTarget : null;
+    }
 
     private void FocusHead()
     {

@@ -104,6 +104,13 @@ public class ThirdPersonCamera : MonoBehaviour
     [Tooltip("Seconds taken to glide from the old target and framing to a new one.")]
     [SerializeField] private float targetSwitchTime = 0.45f;
 
+    [Header("Look at (head camera option)")]
+    [Tooltip("While a Look At target is set: how long the camera takes to turn toward it (s).")]
+    [SerializeField, Min(0f)] private float lookAtSmoothTime = 0.1f;
+
+    [Tooltip("While a Look At target is set: closer than this (m, horizontally) the left/right angle is kept, so the view doesn't spin when the target walks around the pivot.")]
+    [SerializeField, Min(0f)] private float lookAtMinDistance = 0.75f;
+
     [Header("Looking up")]
     [Tooltip("Lowest the camera may sit above the level geometry directly under it (m). " +
              "When looking up would put it lower, it slides along its orbit line toward the pivot " +
@@ -165,6 +172,12 @@ public class ThirdPersonCamera : MonoBehaviour
     private float orbitDistance;         // after look-up dolly and floor clearance, smoothed
     private float orbitDistanceVelocity;
 
+    // Look At: point the camera turns toward instead of following mouse/stick (null = free look).
+    private Transform lookAtTarget;
+    private float lookAtHeight;
+    private float lookAtYawVelocity;
+    private float lookAtPitchVelocity;
+
     // Set by SnapToTarget: the next LateUpdate skips all smoothing once.
     private bool snapNextFrame;
 
@@ -176,6 +189,32 @@ public class ThirdPersonCamera : MonoBehaviour
     /// floor clearance). Aiming uses this, so the camera never changes where a throw goes.
     /// </summary>
     public Quaternion AimRotation => Quaternion.Euler(pitch, yaw, 0f);
+
+    /// <summary>
+    /// While set, mouse and stick are ignored and the camera turns smoothly toward this target
+    /// (its position plus <see cref="LookAtHeight"/>), still orbiting its own target from there.
+    /// Null = free look. Clearing it keeps the current angles, so free look resumes without a jump.
+    /// </summary>
+    public Transform LookAtTarget
+    {
+        get => lookAtTarget;
+        set
+        {
+            if (value != lookAtTarget)
+            {
+                lookAtYawVelocity = 0f;
+                lookAtPitchVelocity = 0f;
+            }
+            lookAtTarget = value;
+        }
+    }
+
+    /// <summary>Height above the Look At target's position that the camera aims at (m).</summary>
+    public float LookAtHeight
+    {
+        get => lookAtHeight;
+        set => lookAtHeight = value;
+    }
 
     /// <summary>The up/down angle the camera started the level with (degrees, positive looks down).</summary>
     public float StartPitch => startPitch;
@@ -249,7 +288,14 @@ public class ThirdPersonCamera : MonoBehaviour
         // Mouse look needs a locked cursor; stick look works either way (checked inside).
         // The look-up limit blends too: leaving the aim while looking steeply up eases the
         // view back down to the body limit instead of snapping.
-        ApplyLookInput();
+        if (lookAtTarget != null)
+        {
+            TurnTowardLookAt(pivot);
+        }
+        else
+        {
+            ApplyLookInput();
+        }
         pitch = Mathf.Clamp(pitch, -blended.maxLookUp, maxPitch);
 
         Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
@@ -521,6 +567,9 @@ public class ThirdPersonCamera : MonoBehaviour
     {
         yaw = newYaw;
 
+        // A teleport ends any Look At; whoever set it sets it again next frame if it still applies.
+        LookAtTarget = null;
+
         // End any target switch in progress: both ends of the blend become the current target.
         previousTarget = target;
         previousFraming = Resolved(framing);
@@ -621,6 +670,34 @@ public class ThirdPersonCamera : MonoBehaviour
     private Vector3 PivotOf(Transform pivotTarget, float height)
     {
         return pivotTarget != null ? pivotTarget.position + Vector3.up * height : lastPivot;
+    }
+
+    /// <summary>
+    /// Turns yaw and pitch smoothly so the view from the pivot points at the Look At target.
+    /// Close to the pivot (horizontally) only the pitch follows. Pitch limits are applied by the caller.
+    /// </summary>
+    private void TurnTowardLookAt(Vector3 pivot)
+    {
+        Vector3 toTarget = lookAtTarget.position + Vector3.up * lookAtHeight - pivot;
+        Vector3 flat = new Vector3(toTarget.x, 0f, toTarget.z);
+        float flatDistance = flat.magnitude;
+        if (toTarget.sqrMagnitude < 0.0001f)
+        {
+            return;
+        }
+
+        float wantedPitch = -Mathf.Atan2(toTarget.y, Mathf.Max(flatDistance, 0.0001f)) * Mathf.Rad2Deg;
+        pitch = Mathf.SmoothDampAngle(pitch, wantedPitch, ref lookAtPitchVelocity, lookAtSmoothTime);
+
+        if (flatDistance >= lookAtMinDistance)
+        {
+            float wantedYaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
+            yaw = Mathf.SmoothDampAngle(yaw, wantedYaw, ref lookAtYawVelocity, lookAtSmoothTime);
+        }
+        else
+        {
+            lookAtYawVelocity = 0f;
+        }
     }
 
     /// <summary>Adds this frame's look input to yaw and pitch. The pitch limits are applied by the caller.</summary>

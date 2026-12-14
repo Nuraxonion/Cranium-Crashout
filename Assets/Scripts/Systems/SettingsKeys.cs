@@ -11,6 +11,7 @@ public static class SettingsKeys
     public const string MouseSensitivity = "settings.controls.mouseSensitivity";
     public const string StickSensitivity = "settings.controls.stickSensitivity";
     public const string InvertY = "settings.controls.invertY";
+    public const string HeadCameraLooksAtBody = "settings.controls.headCameraLooksAtBody";
 
     // Video
     public const string DisplayMode = "settings.video.displayMode";
@@ -34,7 +35,7 @@ public static class SettingsKeys
     public static readonly string[] All =
     {
         Version,
-        MouseSensitivity, StickSensitivity, InvertY,
+        MouseSensitivity, StickSensitivity, InvertY, HeadCameraLooksAtBody,
         DisplayMode, ResolutionWidth, ResolutionHeight, VSync, Gamma,
         MasterVolume, MusicVolume, SfxVolume,
         SubtitlesEnabled, SubtitleSize, SubtitleBackgroundOpacity, ShowSpeakerName,

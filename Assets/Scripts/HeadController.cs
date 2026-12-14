@@ -32,6 +32,16 @@ public class HeadController : MonoBehaviour
     [Tooltip("Seconds after a throw during which the head refuses to be picked up.")]
     [SerializeField] private float pickupCooldown = 0.5f;
 
+    [Header("Landing")]
+    [Tooltip("A detached head counts as landed on its first contact with ground: a surface whose normal points up at least this much (0..1, 0.5 = up to 60 degree slopes). Used by the head camera option.")]
+    [SerializeField, Range(0f, 1f)] private float groundNormalMinY = 0.5f;
+
+    [Tooltip("Fallback: the head also counts as landed once it has been slower than this (m/s) for Landed Slow Time.")]
+    [SerializeField] private float landedSpeed = 0.3f;
+
+    [Tooltip("How long (s) the head must stay slow to count as landed. Covers a head stuck without ground below; long enough that the top of a steep throw doesn't count.")]
+    [SerializeField] private float landedSlowTime = 0.25f;
+
     [Header("Safety net")]
     [Tooltip("If a detached head falls below this height, it snaps back automatically.")]
     [SerializeField] private float fallResetHeight = -10f;
@@ -40,10 +50,17 @@ public class HeadController : MonoBehaviour
     private SphereCollider sphere;
     private Vector3 attachedLocalScale;
     private float detachTime;
+    private float slowSince = -1f; // when the detached head became slow, -1 = not slow
     
 
     /// <summary>True while the head is riding on the body.</summary>
     public bool IsAttached { get; private set; }
+
+    /// <summary>
+    /// True once a detached head has come down: first ground contact, or slow for a moment.
+    /// False while attached and during the flight. The same for a thrown and a knocked-off head.
+    /// </summary>
+    public bool HasLanded { get; private set; }
 
     /// <summary>True once a detached head has sat out its pickup cooldown.</summary>
     public bool CanBePickedUp => !IsAttached && Time.time - detachTime >= pickupCooldown;
@@ -181,6 +198,8 @@ public class HeadController : MonoBehaviour
 
         body.AddTorque(UnityEngine.Random.insideUnitSphere * launchTorque, ForceMode.Impulse);
 
+        HasLanded = false;
+        slowSince = -1f;
         IsAttached = false;
         OnDetached?.Invoke();
     }
@@ -297,11 +316,17 @@ public class HeadController : MonoBehaviour
         }
 
         IsAttached = true;
+        HasLanded = false;
     }
 
    
     void OnCollisionEnter(Collision collision)
     {
+        if (!IsAttached && !HasLanded && TouchesGround(collision))
+        {
+            HasLanded = true;
+        }
+
         if (collision.gameObject.TryGetComponent<EnemyBase>(out EnemyBase enemy)) // check for enemy
         {
             if (body.linearVelocity.sqrMagnitude > 0.01f)     // still moving
@@ -310,6 +335,41 @@ public class HeadController : MonoBehaviour
             }
         }
     }
+    // True if any contact point of this collision is on a surface facing up (floor, slope, top of a crate).
+    private bool TouchesGround(Collision collision)
+    {
+        for (int i = 0; i < collision.contactCount; i++)
+        {
+            if (collision.GetContact(i).normal.y >= groundNormalMinY)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void FixedUpdate()
+    {
+        // Fallback for "landed": the head has been slow for a moment (e.g. stuck without ground below).
+        // The wait means the top of a steep throw, where it is briefly slow in the air, doesn't count.
+        if (IsAttached || HasLanded)
+        {
+            return;
+        }
+        if (body.linearVelocity.magnitude > landedSpeed)
+        {
+            slowSince = -1f;
+        }
+        else if (slowSince < 0f)
+        {
+            slowSince = Time.time;
+        }
+        else if (Time.time - slowSince >= landedSlowTime)
+        {
+            HasLanded = true;
+        }
+    }
+
     private void Update()
     {
         // Safety net: a head that falls out of the level snaps back onto the body.

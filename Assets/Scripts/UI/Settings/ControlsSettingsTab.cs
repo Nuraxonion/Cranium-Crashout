@@ -19,6 +19,8 @@ public class ControlsSettingsTab : SettingsTab
     [SerializeField] private SliderRow mouseSensitivity;
     [SerializeField] private SliderRow stickSensitivity;
     [SerializeField] private OptionRow invertY;
+    [Tooltip("On/Off: once a detached head has landed, its camera looks at the body (no free look).")]
+    [SerializeField] private OptionRow headCameraLooksAtBody;
     [Tooltip("Opens the controls overview with button pictures (ControlsLayoutOverlay).")]
     [SerializeField] private Button showLayoutButton;
     [SerializeField] private BindingListView bindingList;
@@ -79,6 +81,10 @@ public class ControlsSettingsTab : SettingsTab
         {
             invertY.BindBool(() => settings.InvertY, v => settings.InvertY = v);
         }
+        if (headCameraLooksAtBody != null)
+        {
+            headCameraLooksAtBody.BindBool(() => settings.HeadCameraLooksAtBody, v => settings.HeadCameraLooksAtBody = v);
+        }
 
         bindingRows = bindingList != null ? bindingList.Build() : null;
         LinkNavigation();
@@ -89,6 +95,7 @@ public class ControlsSettingsTab : SettingsTab
         if (mouseSensitivity != null) mouseSensitivity.Refresh();
         if (stickSensitivity != null) stickSensitivity.Refresh();
         if (invertY != null) invertY.Refresh();
+        if (headCameraLooksAtBody != null) headCameraLooksAtBody.Refresh();
     }
 
     /// <summary>Up/down chain: settings rows, then the list rows, then the Reset button.</summary>
@@ -98,6 +105,7 @@ public class ControlsSettingsTab : SettingsTab
         AddIfPresent(chain, mouseSensitivity);
         AddIfPresent(chain, stickSensitivity);
         AddIfPresent(chain, invertY);
+        AddIfPresent(chain, headCameraLooksAtBody);
         AddIfPresent(chain, showLayoutButton);
         if (bindingRows != null)
         {

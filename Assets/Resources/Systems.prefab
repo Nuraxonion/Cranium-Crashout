@@ -1035,14 +1035,6 @@ PrefabInstance:
       propertyPath: m_AdditionalShaderChannelsFlag
       value: 25
       objectReference: {fileID: 0}
-    - target: {fileID: 8688785442366330711, guid: 272f4e213f479c248bf25b7a2b9fafd3, type: 3}
-      propertyPath: m_fontColor32.rgba
-      value: 4291288038
-      objectReference: {fileID: 0}
-    - target: {fileID: 8688785442366330711, guid: 272f4e213f479c248bf25b7a2b9fafd3, type: 3}
-      propertyPath: m_TextStyleHashCode
-      value: -1183493901
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

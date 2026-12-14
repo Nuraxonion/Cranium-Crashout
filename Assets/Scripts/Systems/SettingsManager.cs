@@ -32,6 +32,7 @@ public class SettingsManager : MonoBehaviour
         public const float MouseSensitivity = 1f;
         public const float StickSensitivity = 1f;
         public const bool InvertY = false;
+        public const bool HeadCameraLooksAtBody = false;
 
         public const DisplayModeSetting DisplayMode = DisplayModeSetting.Borderless;
         /// <summary>0 = the monitor's native resolution.</summary>
@@ -62,6 +63,7 @@ public class SettingsManager : MonoBehaviour
     private float mouseSensitivity;
     private float stickSensitivity;
     private bool invertY;
+    private bool headCameraLooksAtBody;
     // Video
     private DisplayModeSetting displayMode;
     private int resolutionWidth;
@@ -102,6 +104,13 @@ public class SettingsManager : MonoBehaviour
     {
         get => invertY;
         set => SetBool(ref invertY, value, SettingsCategory.Controls);
+    }
+
+    /// <summary>While the head is detached and has landed, its camera looks at the body (no free look).</summary>
+    public bool HeadCameraLooksAtBody
+    {
+        get => headCameraLooksAtBody;
+        set => SetBool(ref headCameraLooksAtBody, value, SettingsCategory.Controls);
     }
 
     // ---------------------------------------------------------------- Video
@@ -239,6 +248,7 @@ public class SettingsManager : MonoBehaviour
         mouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(SettingsKeys.MouseSensitivity, Defaults.MouseSensitivity), MinSensitivity, MaxSensitivity);
         stickSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(SettingsKeys.StickSensitivity, Defaults.StickSensitivity), MinSensitivity, MaxSensitivity);
         invertY = GetBool(SettingsKeys.InvertY, Defaults.InvertY);
+        headCameraLooksAtBody = GetBool(SettingsKeys.HeadCameraLooksAtBody, Defaults.HeadCameraLooksAtBody);
 
         displayMode = GetEnum(SettingsKeys.DisplayMode, Defaults.DisplayMode);
         resolutionWidth = Mathf.Max(0, PlayerPrefs.GetInt(SettingsKeys.ResolutionWidth, Defaults.ResolutionWidth));
@@ -267,6 +277,7 @@ public class SettingsManager : MonoBehaviour
         PlayerPrefs.SetFloat(SettingsKeys.MouseSensitivity, mouseSensitivity);
         PlayerPrefs.SetFloat(SettingsKeys.StickSensitivity, stickSensitivity);
         SetBoolPref(SettingsKeys.InvertY, invertY);
+        SetBoolPref(SettingsKeys.HeadCameraLooksAtBody, headCameraLooksAtBody);
 
         PlayerPrefs.SetInt(SettingsKeys.DisplayMode, (int)displayMode);
         PlayerPrefs.SetInt(SettingsKeys.ResolutionWidth, resolutionWidth);
@@ -296,6 +307,7 @@ public class SettingsManager : MonoBehaviour
                 mouseSensitivity = Defaults.MouseSensitivity;
                 stickSensitivity = Defaults.StickSensitivity;
                 invertY = Defaults.InvertY;
+                headCameraLooksAtBody = Defaults.HeadCameraLooksAtBody;
                 break;
             case SettingsCategory.Video:
                 displayMode = Defaults.DisplayMode;
