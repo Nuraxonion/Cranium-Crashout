@@ -1,3 +1,4 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -6,6 +7,11 @@ using UnityEngine.UI;
 /// The main menu (Assets/Prefabs/UI/MainMenuCanvas.prefab, built by
 /// Tools > Cranium Crashout > Build Main Menu Canvas). The button list is the
 /// <see cref="PanelNavigator"/>'s root panel; the other pages open in its place.
+///
+/// Two levels in the same button list (all buttons come from the builder; one level is shown at a time):
+/// - Main: Start, Settings, Credits, Quit (+ Sandbox). Esc does nothing here.
+/// - Start: Continue, New Game, Load Game, Back. Back, Esc and B return to the main level.
+/// Switching fades the list out and in.
 ///
 /// - Continue: loads the newest save. Hidden while there are no saves.
 /// - New Game: asks for an optional name and starts in the first free slot. With all 20 slots
@@ -24,14 +30,22 @@ public class MainMenu : MonoBehaviour
     [SerializeField] private LoadGameMenu loadGameMenu;
 
     [Header("Buttons")]
+    [Tooltip("Main level: opens the Start level (Continue, New Game, Load Game, Back).")]
+    [SerializeField] private Button startButton;
     [SerializeField] private Button continueButton;
     [SerializeField] private Button newGameButton;
     [SerializeField] private Button loadGameButton;
+    [Tooltip("Start level: back to the main level.")]
+    [SerializeField] private Button backButton;
     [SerializeField] private Button settingsButton;
     [SerializeField] private Button creditsButton;
     [SerializeField] private Button quitButton;
     [Tooltip("Developer shortcut to the test level. Hidden in release builds.")]
     [SerializeField] private Button sandboxButton;
+
+    [Header("Start submenu")]
+    [Tooltip("Time for switching between the main level and the Start level (s, fade out + fade in).")]
+    [SerializeField, Min(0f)] private float switchFadeTime = 0.15f;
 
     [Header("Texts")]
     [SerializeField] private string newGameTitle = "New game";
@@ -42,9 +56,14 @@ public class MainMenu : MonoBehaviour
     [SerializeField] private TMP_Text versionText;
 
     private bool leaving;
+    private CanvasGroup listGroup;  // fades the button list when switching levels
+    private bool inStartLevel;
+    private Coroutine switching;
 
     private void Awake()
     {
+        SetUpStartLevel();
+
         Listen(continueButton, Continue);
         Listen(newGameButton, NewGame);
         Listen(loadGameButton, OpenLoadGame);
@@ -52,17 +71,23 @@ public class MainMenu : MonoBehaviour
         Listen(creditsButton, OpenCredits);
         Listen(quitButton, Quit);
         Listen(sandboxButton, StartSandbox);
+        Listen(startButton, OpenStartLevel);
+        Listen(backButton, BackToMainLevel);
 
         if (sandboxButton != null)
         {
             sandboxButton.gameObject.SetActive(Application.isEditor || Debug.isDebugBuild);
         }
-        RefreshContinue();
+        ApplyLevel();
     }
 
     private void OnEnable()
     {
         SaveManager.SlotsChanged += RefreshContinue;
+        if (navigator != null)
+        {
+            navigator.RootBackRequested += OnRootBack;
+        }
         if (loadGameMenu != null)
         {
             loadGameMenu.LoadStarted += OnLoadStarted;
@@ -72,6 +97,10 @@ public class MainMenu : MonoBehaviour
     private void OnDisable()
     {
         SaveManager.SlotsChanged -= RefreshContinue;
+        if (navigator != null)
+        {
+            navigator.RootBackRequested -= OnRootBack;
+        }
         if (loadGameMenu != null)
         {
             loadGameMenu.LoadStarted -= OnLoadStarted;
@@ -95,23 +124,130 @@ public class MainMenu : MonoBehaviour
         }
     }
 
-    // Continue only with a save; the first button is the one selected when the menu opens.
+    // Saves changed (e.g. one deleted on the Load Game page): Continue may appear or disappear.
     private void RefreshContinue()
     {
-        bool hasSave = SaveManager.Instance != null && SaveManager.Instance.FindNewest() != null;
-        if (continueButton != null)
+        bool wasSelected = continueButton != null && UISelection.Current == continueButton.gameObject;
+        ApplyLevel();
+        if (wasSelected && !continueButton.gameObject.activeSelf && newGameButton != null)
         {
-            bool wasSelected = UISelection.Current == continueButton.gameObject;
-            continueButton.gameObject.SetActive(hasSave);
-            if (wasSelected && !hasSave && newGameButton != null)
-            {
-                UISelection.Select(newGameButton.gameObject);
-            }
+            UISelection.Select(newGameButton.gameObject);
         }
+    }
+
+    // ------------------------------------------------------------------ Start submenu
+
+    private static bool HasSave => SaveManager.Instance != null && SaveManager.Instance.FindNewest() != null;
+
+    // Without Start and Back (prefab not rebuilt) the menu stays one plain list.
+    private void SetUpStartLevel()
+    {
+        if (startButton == null || backButton == null)
+        {
+            Debug.LogWarning("MainMenu: Start or Back button not assigned, so there is no Start submenu. " +
+                "Run Tools > Cranium Crashout > Build Main Menu Canvas.", this);
+            SetVisible(startButton, false);
+            SetVisible(backButton, false);
+            startButton = null;
+            return;
+        }
+
+        Transform list = startButton.transform.parent;
+        listGroup = list.GetComponent<CanvasGroup>();
+        if (listGroup == null)
+        {
+            listGroup = list.gameObject.AddComponent<CanvasGroup>();
+        }
+    }
+
+    // Shows the buttons of the current level and sets which one is selected first.
+    private void ApplyLevel()
+    {
+        if (startButton == null)
+        {
+            // no submenu (no Settings button to copy): the old single list
+            SetVisible(continueButton, HasSave);
+            SetFirstSelected(HasSave && continueButton != null ? continueButton : newGameButton);
+            return;
+        }
+
+        bool start = inStartLevel;
+        SetVisible(startButton, !start);
+        SetVisible(settingsButton, !start);
+        SetVisible(creditsButton, !start);
+        SetVisible(quitButton, !start);
+        if (sandboxButton != null)
+        {
+            sandboxButton.gameObject.SetActive(!start && (Application.isEditor || Debug.isDebugBuild));
+        }
+
+        SetVisible(continueButton, start && HasSave);
+        SetVisible(newGameButton, start);
+        SetVisible(loadGameButton, start);
+        SetVisible(backButton, start);
+
+        SetFirstSelected(!start ? startButton : HasSave && continueButton != null ? continueButton : newGameButton);
+    }
+
+    private void SetFirstSelected(Selectable first)
+    {
         if (navigator != null && navigator.RootPanel != null)
         {
-            navigator.RootPanel.FirstSelected = hasSave && continueButton != null ? continueButton : newGameButton;
+            navigator.RootPanel.FirstSelected = first;
         }
+    }
+
+    private static void SetVisible(Button button, bool visible)
+    {
+        if (button != null)
+        {
+            button.gameObject.SetActive(visible);
+        }
+    }
+
+    public void OpenStartLevel() => SwitchLevel(true, null);
+
+    public void BackToMainLevel() => SwitchLevel(false, startButton);
+
+    // Esc / B with no page open on top: from the Start level back to the main level; nothing on the main level.
+    private void OnRootBack()
+    {
+        if (inStartLevel && !leaving && switching == null)
+        {
+            UISounds.PlayBack();
+            BackToMainLevel();
+        }
+    }
+
+    private void SwitchLevel(bool toStart, Selectable select)
+    {
+        if (leaving || switching != null || inStartLevel == toStart || startButton == null)
+        {
+            return;
+        }
+        switching = StartCoroutine(SwitchRoutine(toStart, select));
+    }
+
+    // Fade the list out, swap the buttons, select, fade back in. No input during the fade.
+    private IEnumerator SwitchRoutine(bool toStart, Selectable select)
+    {
+        float half = switchFadeTime * 0.5f;
+        listGroup.interactable = false;
+        listGroup.blocksRaycasts = false;
+        yield return UITween.Fade(listGroup, 0f, half);
+
+        inStartLevel = toStart;
+        ApplyLevel();
+        listGroup.interactable = true;
+        listGroup.blocksRaycasts = true;
+        Selectable target = select != null && select.gameObject.activeInHierarchy ? select : navigator != null && navigator.RootPanel != null ? navigator.RootPanel.FirstSelected : null;
+        if (target != null)
+        {
+            UISelection.Select(target.gameObject);
+        }
+
+        yield return UITween.Fade(listGroup, 1f, half);
+        switching = null;
     }
 
     // ------------------------------------------------------------------ Buttons
