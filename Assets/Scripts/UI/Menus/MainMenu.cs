@@ -8,8 +8,7 @@ using UnityEngine.UI;
 /// Tools > Cranium Crashout > Build Main Menu Canvas). The button list is the
 /// <see cref="PanelNavigator"/>'s root panel; the other pages open in its place.
 ///
-/// Two levels in the same button list (Start and Back are copies of the Settings button, made at
-/// runtime, so the generated prefab and the scene stay untouched):
+/// Two levels in the same button list (all buttons come from the builder; one level is shown at a time):
 /// - Main: Start, Settings, Credits, Quit (+ Sandbox). Esc does nothing here.
 /// - Start: Continue, New Game, Load Game, Back. Back, Esc and B return to the main level.
 /// Switching fades the list out and in.
@@ -31,9 +30,13 @@ public class MainMenu : MonoBehaviour
     [SerializeField] private LoadGameMenu loadGameMenu;
 
     [Header("Buttons")]
+    [Tooltip("Main level: opens the Start level (Continue, New Game, Load Game, Back).")]
+    [SerializeField] private Button startButton;
     [SerializeField] private Button continueButton;
     [SerializeField] private Button newGameButton;
     [SerializeField] private Button loadGameButton;
+    [Tooltip("Start level: back to the main level.")]
+    [SerializeField] private Button backButton;
     [SerializeField] private Button settingsButton;
     [SerializeField] private Button creditsButton;
     [SerializeField] private Button quitButton;
@@ -41,8 +44,6 @@ public class MainMenu : MonoBehaviour
     [SerializeField] private Button sandboxButton;
 
     [Header("Start submenu")]
-    [SerializeField] private string startLabel = "Start";
-    [SerializeField] private string backLabel = "Back";
     [Tooltip("Time for switching between the main level and the Start level (s, fade out + fade in).")]
     [SerializeField, Min(0f)] private float switchFadeTime = 0.15f;
 
@@ -55,15 +56,13 @@ public class MainMenu : MonoBehaviour
     [SerializeField] private TMP_Text versionText;
 
     private bool leaving;
-    private Button startButton;
-    private Button backButton;
     private CanvasGroup listGroup;  // fades the button list when switching levels
     private bool inStartLevel;
     private Coroutine switching;
 
     private void Awake()
     {
-        CreateStartButtons();
+        SetUpStartLevel();
 
         Listen(continueButton, Continue);
         Listen(newGameButton, NewGame);
@@ -140,42 +139,25 @@ public class MainMenu : MonoBehaviour
 
     private static bool HasSave => SaveManager.Instance != null && SaveManager.Instance.FindNewest() != null;
 
-    // Start and Back: copies of the Settings button (same look, skull marker and sounds), only relabelled.
-    // Made before any listener is added, so the copies don't inherit Settings' click.
-    private void CreateStartButtons()
+    // Without Start and Back (prefab not rebuilt) the menu stays one plain list.
+    private void SetUpStartLevel()
     {
-        if (settingsButton == null)
+        if (startButton == null || backButton == null)
         {
-            Debug.LogWarning("MainMenu: no Settings button to copy, so there is no Start submenu.", this);
+            Debug.LogWarning("MainMenu: Start or Back button not assigned, so there is no Start submenu. " +
+                "Run Tools > Cranium Crashout > Build Main Menu Canvas.", this);
+            SetVisible(startButton, false);
+            SetVisible(backButton, false);
+            startButton = null;
             return;
         }
-        Transform list = settingsButton.transform.parent;
 
-        startButton = CopyButton(settingsButton, "BtnStart", startLabel);
-        startButton.transform.SetSiblingIndex(0);
-
-        backButton = CopyButton(settingsButton, "BtnBack", backLabel);
-        int afterLoadGame = loadGameButton != null ? loadGameButton.transform.GetSiblingIndex() + 1 : list.childCount - 1;
-        backButton.transform.SetSiblingIndex(afterLoadGame);
-
+        Transform list = startButton.transform.parent;
         listGroup = list.GetComponent<CanvasGroup>();
         if (listGroup == null)
         {
             listGroup = list.gameObject.AddComponent<CanvasGroup>();
         }
-    }
-
-    private static Button CopyButton(Button original, string objectName, string label)
-    {
-        Button copy = Instantiate(original, original.transform.parent);
-        copy.name = objectName;
-        copy.onClick.RemoveAllListeners();
-        MenuButton look = copy.GetComponent<MenuButton>();
-        if (look != null && look.Label != null)
-        {
-            look.Label.text = label;
-        }
-        return copy;
     }
 
     // Shows the buttons of the current level and sets which one is selected first.
