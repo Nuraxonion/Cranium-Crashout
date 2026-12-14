@@ -19,19 +19,13 @@ public class PlayerMovement : MonoBehaviour
     [Tooltip("How long the body keeps facing the camera direction after an attack's hit check (s).")]
     [SerializeField] private float attackFacingHold = 0.3f;
 
-    [Header("Gamepad")]
-    [Tooltip("On a gamepad, Sprint (L3) and Crouch (B) toggle instead of having to be held: your thumbs are on the sticks. Sprint switches off when you stop moving. Keyboard keys are always held.")]
-    [SerializeField] private bool gamepadToggleSprintCrouch = true;
-
-    public float walkSpeed = 6f;
-    public float runSpeed = 12f;
+    [Header("Movement")]
+    [Tooltip("Move speed (m/s). There is one speed: no sprint, no crouch. The Movement Speed crystal multiplies it.")]
+    public float moveSpeed = 8f;
     public float jumpPower = 7f;
     [SerializeField] private float coyoteTime = 0.12f;
     [SerializeField] private float groundedStick = -2f;
     public float gravity = 10f;
-    public float defaultHeight = 2f;
-    public float crouchHeight = 1f;
-    public float crouchSpeed = 3f;
     [SerializeField] private float rotationspeed = 500f;
     [SerializeField] Camera _camera;
     [Tooltip("How fast a knockback fades out (m/s lost per second).")]
@@ -49,11 +43,6 @@ public class PlayerMovement : MonoBehaviour
     private PlayerCombat _playerCombat; // optional: during an attack, the body faces the camera
 
     private bool _canMove = true;
-    private bool _sprintToggled; // gamepad toggle state
-    private bool _crouchToggled; // gamepad toggle state
-
-    /// <summary>True if Sprint/Crouch toggle on a gamepad (for the controls overlay).</summary>
-    public bool GamepadTogglesSprintCrouch => gamepadToggleSprintCrouch;
 
     void Awake()
     {
@@ -98,7 +87,6 @@ public class PlayerMovement : MonoBehaviour
         bool blockHeld = _health != null && !isDead && GameInput.Block.IsPressed();
 
         if (!isDead) ApplyRotation(worldDirection, isMoving, blockHeld);
-        UpdateGamepadToggles(isMoving);
         CheckInput(worldDirection,blockHeld);
         
         // Apply movement after all calculations
@@ -110,16 +98,11 @@ public class PlayerMovement : MonoBehaviour
 private void CheckInput(Vector3 input, bool blockHeld)
     {
 
-        // Keyboard keys are held; with the gamepad toggles on, gamepad presses only flip the toggles.
-        bool isRunning = IsHeld(GameInput.Sprint) || _sprintToggled;
-        // A dead player can't move, crouch or jump; gravity below still applies.
+        // A dead player can't move or jump; gravity below still applies.
         bool canMove = _canMove && !(_health != null && _health.IsDead);
-        bool isCrouching = (IsHeld(GameInput.Crouch) || _crouchToggled) && canMove;
 
-        // The speed fields are never overwritten, so Inspector values (also changed in Play mode) always apply.
-        float speed = !canMove ? 0f
-            : isCrouching ? crouchSpeed
-            : (isRunning ? runSpeed : walkSpeed) * SpeedBuffMultiplier();
+        // moveSpeed is never overwritten, so the Inspector value (also changed in Play mode) always applies.
+        float speed = canMove ? moveSpeed * SpeedBuffMultiplier() : 0f;
 
         float y = _moveDirection.y;
         _moveDirection = input * speed;
@@ -150,8 +133,6 @@ private void CheckInput(Vector3 input, bool blockHeld)
             _moveDirection.y -= gravity * Time.deltaTime;
         }
 
-        _characterController.height = isCrouching ? crouchHeight : defaultHeight;
-
         if (!_health) return;
         if (blockHeld)
         {
@@ -168,41 +149,6 @@ private void CheckInput(Vector3 input, bool blockHeld)
     {
         Vector2 move = GameInput.Move.ReadValue<Vector2>();
         return Vector3.ClampMagnitude(new Vector3(move.x, 0f, move.y), 1f);
-    }
-
-    /// <summary>
-    /// Held in the classic sense: true while the button is down, except for gamepad presses
-    /// when the gamepad toggles are on (those only flip the toggle).
-    /// </summary>
-    private bool IsHeld(UnityEngine.InputSystem.InputAction action)
-    {
-        return action.IsPressed() && !(gamepadToggleSprintCrouch && GameInput.IsFromGamepad(action));
-    }
-
-    private void UpdateGamepadToggles(bool isMoving)
-    {
-        // Toggles belong to the gamepad: switching to keyboard/mouse (or the setting being off) clears them.
-        if (!gamepadToggleSprintCrouch || GameInput.CurrentScheme != InputScheme.Gamepad)
-        {
-            _sprintToggled = false;
-            _crouchToggled = false;
-            return;
-        }
-
-        if (GameInput.Sprint.WasPressedThisFrame() && GameInput.IsFromGamepad(GameInput.Sprint))
-        {
-            _sprintToggled = !_sprintToggled;
-        }
-        if (GameInput.Crouch.WasPressedThisFrame() && GameInput.IsFromGamepad(GameInput.Crouch))
-        {
-            _crouchToggled = !_crouchToggled;
-        }
-
-        // Like Valheim: sprint ends when the stick goes back to the centre.
-        if (!isMoving)
-        {
-            _sprintToggled = false;
-        }
     }
 
     /// <summary>
@@ -306,13 +252,9 @@ private void CheckInput(Vector3 input, bool blockHeld)
     {
         _moveDirection = Vector3.zero;
         _knockback = Vector3.zero;
-
-        // A fresh life starts walking upright, not still sprinting or crouching from before.
-        _sprintToggled = false;
-        _crouchToggled = false;
     }
 
-    // Movement Speed crystal: multiplies walk and run speed while active (not crouching).
+    // Movement Speed crystal: multiplies moveSpeed while active.
     private float SpeedBuffMultiplier()
     {
         if (_buffs == null)

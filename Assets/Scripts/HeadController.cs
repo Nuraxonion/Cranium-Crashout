@@ -16,7 +16,7 @@ public class HeadController : MonoBehaviour
     [SerializeField] private CharacterController bodyController;
 
     [Header("Launch")]
-    [Tooltip("Add the body's current velocity to the launch impulse, so running throws the head further.")]
+    [Tooltip("Add the body's current velocity to the launch impulse, so throwing while moving throws the head further.")]
     [SerializeField] private bool inheritBodyVelocity = true;
 
     [Tooltip("Random spin applied on launch, so the head tumbles instead of sliding.")]
