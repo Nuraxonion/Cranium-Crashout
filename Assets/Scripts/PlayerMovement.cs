@@ -1,6 +1,5 @@
 
 using UnityEngine;
-
 /// <summary>
 /// Camera-relative movement with combat-aware rotation:
 /// free movement turns toward the walk direction; aiming the head, blocking and attacking
@@ -45,6 +44,7 @@ public class PlayerMovement : MonoBehaviour
     private Vector3 _moveDirection = Vector3.zero;
     private CharacterController _characterController;
     private Health _health;
+    private PlayerBuffs _buffs; // crystal buffs (movement speed), added on first use
     private HeadLauncher _headLauncher; // optional: while it aims, the body faces the camera
     private PlayerCombat _playerCombat; // optional: during an attack, the body faces the camera
 
@@ -81,8 +81,12 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
+        
+        // Dead: ignore all input until the RespawnManager revives us. Update keeps running
+        // (instead of disabling this script) so gravity still pulls the body to the ground.
+        bool isDead = _health != null && _health.IsDead;
 
-        Vector3 input = ReadMoveInput();
+        Vector3 input = isDead ? Vector3.zero : ReadMoveInput();
         bool isMoving = input.magnitude > moveDeadzone;
         if (!isMoving) input = Vector3.zero;
 
@@ -91,9 +95,9 @@ public class PlayerMovement : MonoBehaviour
             worldDirection = Quaternion.Euler(0f, _camera.transform.eulerAngles.y, 0f) * input;
 
         // Read once, used for both the block itself (CheckInput) and the facing (ApplyRotation).
-        bool blockHeld = _health != null && GameInput.Block.IsPressed();
+        bool blockHeld = _health != null && !isDead && GameInput.Block.IsPressed();
 
-        ApplyRotation(worldDirection, isMoving, blockHeld);
+        if (!isDead) ApplyRotation(worldDirection, isMoving, blockHeld);
         UpdateGamepadToggles(isMoving);
         CheckInput(worldDirection,blockHeld);
         
@@ -108,13 +112,14 @@ private void CheckInput(Vector3 input, bool blockHeld)
 
         // Keyboard keys are held; with the gamepad toggles on, gamepad presses only flip the toggles.
         bool isRunning = IsHeld(GameInput.Sprint) || _sprintToggled;
-        bool isCrouching = (IsHeld(GameInput.Crouch) || _crouchToggled) && _canMove;
+        // A dead player can't move, crouch or jump; gravity below still applies.
+        bool canMove = _canMove && !(_health != null && _health.IsDead);
+        bool isCrouching = (IsHeld(GameInput.Crouch) || _crouchToggled) && canMove;
 
         // The speed fields are never overwritten, so Inspector values (also changed in Play mode) always apply.
-        float speed = !_canMove ? 0f
+        float speed = !canMove ? 0f
             : isCrouching ? crouchSpeed
-            : isRunning ? runSpeed
-            : walkSpeed;
+            : (isRunning ? runSpeed : walkSpeed) * SpeedBuffMultiplier();
 
         float y = _moveDirection.y;
         _moveDirection = input * speed;
@@ -128,7 +133,7 @@ private void CheckInput(Vector3 input, bool blockHeld)
 
         // Coyote time: a jump still counts shortly after walking off a ledge. Clearing
         // lastGroundedTime on the jump is what stops a second jump in the air.
-        if (GameInput.Jump.IsPressed() && _canMove && canJump())
+        if (GameInput.Jump.IsPressed() && canMove && canJump())
         {
             _moveDirection.y = jumpPower;
             lastGroundedTime = float.NegativeInfinity;
@@ -297,6 +302,23 @@ private void CheckInput(Vector3 input, bool blockHeld)
     {
         return Time.time - lastGroundedTime <= coyoteTime;
     }
+    public void ResetMovement()
+    {
+        _moveDirection = Vector3.zero;
+        _knockback = Vector3.zero;
 
-   
+        // A fresh life starts walking upright, not still sprinting or crouching from before.
+        _sprintToggled = false;
+        _crouchToggled = false;
+    }
+
+    // Movement Speed crystal: multiplies walk and run speed while active (not crouching).
+    private float SpeedBuffMultiplier()
+    {
+        if (_buffs == null)
+        {
+            _buffs = GetComponent<PlayerBuffs>(); // added on the first crystal use
+        }
+        return _buffs != null ? _buffs.Multiplier(BuffType.MoveSpeed) : 1f;
+    }
 }

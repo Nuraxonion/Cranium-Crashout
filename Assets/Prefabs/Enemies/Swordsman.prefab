@@ -288,6 +288,7 @@ GameObject:
   - component: {fileID: 6302988202565503293}
   - component: {fileID: 1530243528086726050}
   - component: {fileID: 6285867489010194318}
+  - component: {fileID: 3948271650193847261}
   m_Layer: 6
   m_Name: Swordsman
   m_TagString: Untagged
@@ -405,7 +406,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f18b28e64e993ea45a8bc23b6e60530c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
-  maxHealth: 100
+  maxHealth: 120
   coneAngle: 70
   destroyOnDeath: 1
   destroyDelay: 5
@@ -478,3 +479,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OnDamageVFX
   sparkVFX: {fileID: 529921755165754961}
   health: {fileID: 5078746195224730216}
+--- !u!114 &3948271650193847261
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6013958765577454158}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0267d6d0a827a7478b54322fce08ef6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDropper
+  pickupPrefab: {fileID: 4602981060976175713, guid: 939879e7a0a5ca64dbb8e9caac75be86, type: 3}
+  possibleWeapons:
+  - {fileID: 11400000, guid: 8b4655542fc8e514d8a566448b270417, type: 2}
+  - {fileID: 11400000, guid: e40bd4df06f700643bdd12f386a5e4bb, type: 2}
+  dropChance: 0.5
+  groundOffset: 0.3

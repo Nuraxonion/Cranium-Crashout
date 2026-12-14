@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ede2b515a3583842896cb7b369644c2, type: 3}
+  m_Name: InputPromptIcons
+  m_EditorClassIdentifier: Assembly-CSharp::InputPromptIcons
+  keyboardMouseIcon: {fileID: 21300000, guid: e74cc9d688bcc0b4cb6bbb630e003e10, type: 3}
+  gamepadIcon: {fileID: 21300000, guid: 366e2546cec235b4cbe62c22295d87ba, type: 3}
+  entries:
+  - controlPath: <Keyboard>/escape
+    sprite: {fileID: 21300000, guid: c2eab8649507e034b92b0e6e28df86c3, type: 3}
+  - controlPath: <Keyboard>/tab
+    sprite: {fileID: 21300000, guid: ebd2d2890d6a6794a85eddf1c899cffc, type: 3}
+  - controlPath: <Keyboard>/q
+    sprite: {fileID: 21300000, guid: f742d1b962bb99e438a57d5cd8f8d9b6, type: 3}
+  - controlPath: <Keyboard>/w
+    sprite: {fileID: 21300000, guid: 0c8c97c8c0aa8ef4ea4fd73b326851d2, type: 3}
+  - controlPath: <Keyboard>/e
+    sprite: {fileID: 21300000, guid: 7a4065a6cb7dfed41a24da377a731eaa, type: 3}
+  - controlPath: <Keyboard>/r
+    sprite: {fileID: 21300000, guid: 49ccfafa4e2e3204ca4280e8c368f71e, type: 3}
+  - controlPath: <Keyboard>/a
+    sprite: {fileID: 21300000, guid: 17ce9ddda36d82349ab242b24ffc51f3, type: 3}
+  - controlPath: <Keyboard>/s
+    sprite: {fileID: 21300000, guid: 9dd3cb9fe07531a4db1050f8f43968ab, type: 3}
+  - controlPath: <Keyboard>/d
+    sprite: {fileID: 21300000, guid: c03fdfa7a2db4c749aaf968086dd80c1, type: 3}
+  - controlPath: <Keyboard>/f
+    sprite: {fileID: 21300000, guid: 143d52d651ba42743a680ddfdee772ae, type: 3}
+  - controlPath: <Keyboard>/h
+    sprite: {fileID: 21300000, guid: 439119deac18d9042abbcc6d35b498fb, type: 3}
+  - controlPath: <Keyboard>/f3
+    sprite: {fileID: 21300000, guid: 9e1edf0db2949694ba096e02a1661261, type: 3}
+  - controlPath: <Keyboard>/shift
+    sprite: {fileID: 21300000, guid: 3fa238e40998d3741b7d58b52ebd9b9d, type: 3}
+  - controlPath: <Keyboard>/leftShift
+    sprite: {fileID: 21300000, guid: 3fa238e40998d3741b7d58b52ebd9b9d, type: 3}
+  - controlPath: <Keyboard>/rightShift
+    sprite: {fileID: 21300000, guid: 3fa238e40998d3741b7d58b52ebd9b9d, type: 3}
+  - controlPath: <Keyboard>/ctrl
+    sprite: {fileID: 21300000, guid: d58337722e6cd4548bc1dfcc46e44181, type: 3}
+  - controlPath: <Keyboard>/leftCtrl
+    sprite: {fileID: 21300000, guid: d58337722e6cd4548bc1dfcc46e44181, type: 3}
+  - controlPath: <Keyboard>/rightCtrl
+    sprite: {fileID: 21300000, guid: d58337722e6cd4548bc1dfcc46e44181, type: 3}
+  - controlPath: <Keyboard>/space
+    sprite: {fileID: 21300000, guid: ee180c6c0b94bbb478de1d6e4639744f, type: 3}
+  - controlPath: <Mouse>/leftButton
+    sprite: {fileID: 21300000, guid: 58939bb9e4a0c444e84e640f3fbc2859, type: 3}
+  - controlPath: <Mouse>/rightButton
+    sprite: {fileID: 21300000, guid: bbc21a860637ca6469f6fc992e3aa0e6, type: 3}
+  - controlPath: <Mouse>/delta
+    sprite: {fileID: 21300000, guid: be27eeab7b58ee94dadf6f77d93c3c0c, type: 3}
+  - controlPath: <Mouse>/scroll
+    sprite: {fileID: 21300000, guid: 56bf2de0fc144ef4b80c635e89c53dfb, type: 3}
+  - controlPath: <Gamepad>/buttonSouth
+    sprite: {fileID: 21300000, guid: 9271300e7cb1e774bb62f5948208ed6f, type: 3}
+  - controlPath: <Gamepad>/buttonEast
+    sprite: {fileID: 21300000, guid: 198db0450b1e8ca4fa5822b100666b34, type: 3}
+  - controlPath: <Gamepad>/buttonWest
+    sprite: {fileID: 21300000, guid: 029f5efc54c81574a9e3a6a56f8f6058, type: 3}
+  - controlPath: <Gamepad>/buttonNorth
+    sprite: {fileID: 21300000, guid: f2ffd59a6c4bc4142a668021c23daa08, type: 3}
+  - controlPath: <Gamepad>/leftShoulder
+    sprite: {fileID: 21300000, guid: 74a6de957957703428aee26bc628206b, type: 3}
+  - controlPath: <Gamepad>/rightShoulder
+    sprite: {fileID: 21300000, guid: d68bdf0e090d85a4d9806a93f6a66c0b, type: 3}
+  - controlPath: <Gamepad>/leftTrigger
+    sprite: {fileID: 21300000, guid: d8eea0696686fbd48957084dcd42e83d, type: 3}
+  - controlPath: <Gamepad>/rightTrigger
+    sprite: {fileID: 21300000, guid: 2bd2015559a912c49801744efd53e418, type: 3}
+  - controlPath: <Gamepad>/leftStick
+    sprite: {fileID: 21300000, guid: 79f91b009184e464c83960e43b2693d9, type: 3}
+  - controlPath: <Gamepad>/rightStick
+    sprite: {fileID: 21300000, guid: 90a6f135ec9e2a449808cbc6dff7c16b, type: 3}
+  - controlPath: <Gamepad>/leftStickPress
+    sprite: {fileID: 21300000, guid: 58d3de7f7e4b35e4097f19a1990ffd58, type: 3}
+  - controlPath: <Gamepad>/rightStickPress
+    sprite: {fileID: 21300000, guid: 1bdc98a9477226f4a8a58f904551ee2d, type: 3}
+  - controlPath: <Gamepad>/dpad
+    sprite: {fileID: 21300000, guid: efc0bc1b4d6f7534cbc80cbf62839235, type: 3}
+  - controlPath: <Gamepad>/select
+    sprite: {fileID: 21300000, guid: 9b5bc4e1658522245a10029986bf753c, type: 3}
+  - controlPath: <Gamepad>/start
+    sprite: {fileID: 21300000, guid: 4baded16cab1ac94cbae6c1a4510ea7f, type: 3}
