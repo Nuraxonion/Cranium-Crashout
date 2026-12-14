@@ -755,6 +755,8 @@ public static class MenuPrefabBuilder
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         scaler.matchWidthOrHeight = 0.5f;
+        // TextMeshPro needs these; set here so Unity doesn't add them as a scene override.
+        canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent;
         GetOrAdd<GraphicRaycaster>(root);
         MainMenu mainMenu = GetOrAdd<MainMenu>(root);
         PanelNavigator navigator = GetOrAdd<PanelNavigator>(root);
@@ -778,7 +780,8 @@ public static class MenuPrefabBuilder
         Place(divider.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 168f), new Vector2(260f, 3f));
 
         RectTransform list = CreateUI("ButtonList", menuRoot);
-        Place(list, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0f, 130f), new Vector2(MainButtonWidth, 500f));
+        // x = -26.44: nudged left by eye so the button column looks centred (was a scene override from Sandbox).
+        Place(list, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(-26.438992f, 130f), new Vector2(MainButtonWidth, 500f));
         var listLayout = list.gameObject.AddComponent<VerticalLayoutGroup>();
         listLayout.spacing = 6f;
         listLayout.childAlignment = TextAnchor.UpperCenter;
@@ -786,10 +789,15 @@ public static class MenuPrefabBuilder
         listLayout.childControlHeight = false;
         listLayout.childForceExpandWidth = false;
         listLayout.childForceExpandHeight = false;
+        list.gameObject.AddComponent<CanvasGroup>(); // MainMenu fades the list when switching between the main level and Start
 
+        // Two levels in one list (MainMenu shows one at a time; hidden buttons take no space):
+        // main = Start, Settings, Credits, Quit, Sandbox; Start = Continue, New Game, Load Game, Back.
+        Button start = CreateMainButton(menuButtonPrefab, list, "BtnStart", "Start");
         Button continueButton = CreateMainButton(menuButtonPrefab, list, "BtnContinue", "Continue");
         Button newGame = CreateMainButton(menuButtonPrefab, list, "BtnNewGame", "New Game");
         Button loadGame = CreateMainButton(menuButtonPrefab, list, "BtnLoadGame", "Load Game");
+        Button back = CreateMainButton(menuButtonPrefab, list, "BtnBack", "Back");
         Button settings = CreateMainButton(menuButtonPrefab, list, "BtnSettings", "Settings");
         Button credits = CreateMainButton(menuButtonPrefab, list, "BtnCredits", "Credits");
         Button quit = CreateMainButton(menuButtonPrefab, list, "BtnQuit", "Quit");
@@ -813,7 +821,7 @@ public static class MenuPrefabBuilder
         TextMeshProUGUI studio = CreateText("Studio", footer, creditsData.studioName, 22f, MutedColor, TextAlignmentOptions.Right);
         Stretch(studio.rectTransform);
 
-        SetRef(rootPanel, "firstSelected", continueButton);
+        SetRef(rootPanel, "firstSelected", start);
 
         // Settings: the same prefab as in the pause menu.
         var settingsInstance = (GameObject)PrefabUtility.InstantiatePrefab(settingsPrefab, root.transform);
@@ -844,8 +852,40 @@ public static class MenuPrefabBuilder
         SetRef(mainMenu, "settingsButton", settings);
         SetRef(mainMenu, "creditsButton", credits);
         SetRef(mainMenu, "quitButton", quit);
+        SetRef(mainMenu, "startButton", start);
+        SetRef(mainMenu, "backButton", back);
         SetRef(mainMenu, "sandboxButton", sandbox);
         SetRef(mainMenu, "versionText", version);
+
+        SyncTextSerialization(root);
+    }
+
+    // TextMeshPro fills its colour cache and style hash only when a text is first shown, so a scene
+    // using the prefab would store them as overrides. Set them here for this prefab's own texts
+    // (not the ones inside nested prefabs such as the buttons).
+    static void SyncTextSerialization(GameObject root)
+    {
+        foreach (TMP_Text text in root.GetComponentsInChildren<TMP_Text>(true))
+        {
+            if (PrefabUtility.IsPartOfPrefabInstance(text))
+            {
+                continue;
+            }
+            text.textStyle = TMP_Style.NormalStyle;
+            var so = new SerializedObject(text);
+            SerializedProperty color32 = so.FindProperty("m_fontColor32");
+            if (color32 != null && color32.propertyType == SerializedPropertyType.Color)
+            {
+                color32.colorValue = text.color;
+            }
+            else if (color32 != null && color32.FindPropertyRelative("rgba") != null)
+            {
+                // stored as one packed number: alpha, blue, green, red (as in the scene file)
+                Color32 c = text.color;
+                color32.FindPropertyRelative("rgba").longValue = (long)((uint)c.a << 24 | (uint)c.b << 16 | (uint)c.g << 8 | c.r);
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
     }
 
     // List button with a centred label (the skull marker stays on the left).
