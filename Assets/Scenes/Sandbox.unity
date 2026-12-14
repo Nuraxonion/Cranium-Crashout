@@ -4268,7 +4268,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 80158dfc6f3ddb3498111659b18bec3d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AttackCoordinator
-  maxAttackers: 2
+  maxMeleeAttackers: 2
+  maxRangedAttackers: 1
 --- !u!4 &425541844
 Transform:
   m_ObjectHideFlags: 0
@@ -11466,6 +11467,8 @@ MonoBehaviour:
   damage: 20
   attackCooldown: 0.6
   comboResetTime: 1
+  bufferAttackInput: 1
+  inputBufferTime: 0.2
 --- !u!114 &1105582643
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -18528,7 +18531,7 @@ MonoBehaviour:
   m_OverrideVoxelSize: 0
   m_VoxelSize: 0.16666667
   m_MinRegionArea: 2
-  m_NavMeshData: {fileID: 23800000, guid: ede334dca75970d45b6b0ca07dce52c4, type: 2}
+  m_NavMeshData: {fileID: 23800000, guid: 03ef554d41302994c80cd9b7f3e489a4, type: 2}
   m_BuildHeightMesh: 0
 --- !u!1 &1796309222 stripped
 GameObject:
