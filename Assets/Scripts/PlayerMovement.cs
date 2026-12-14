@@ -1,6 +1,5 @@
 
 using UnityEngine;
-
 /// <summary>
 /// Camera-relative movement with combat-aware rotation:
 /// free movement turns toward the walk direction; aiming the head, blocking and attacking
@@ -45,6 +44,7 @@ public class PlayerMovement : MonoBehaviour
     private Vector3 _moveDirection = Vector3.zero;
     private CharacterController _characterController;
     private Health _health;
+    private PlayerBuffs _buffs; // crystal buffs (movement speed), added on first use
     private HeadLauncher _headLauncher; // optional: while it aims, the body faces the camera
     private PlayerCombat _playerCombat; // optional: during an attack, the body faces the camera
 
@@ -119,8 +119,7 @@ private void CheckInput(Vector3 input, bool blockHeld)
         // The speed fields are never overwritten, so Inspector values (also changed in Play mode) always apply.
         float speed = !canMove ? 0f
             : isCrouching ? crouchSpeed
-            : isRunning ? runSpeed
-            : walkSpeed;
+            : (isRunning ? runSpeed : walkSpeed) * SpeedBuffMultiplier();
 
         float y = _moveDirection.y;
         _moveDirection = input * speed;
@@ -313,5 +312,13 @@ private void CheckInput(Vector3 input, bool blockHeld)
         _crouchToggled = false;
     }
 
-   
+    // Movement Speed crystal: multiplies walk and run speed while active (not crouching).
+    private float SpeedBuffMultiplier()
+    {
+        if (_buffs == null)
+        {
+            _buffs = GetComponent<PlayerBuffs>(); // added on the first crystal use
+        }
+        return _buffs != null ? _buffs.Multiplier(BuffType.MoveSpeed) : 1f;
+    }
 }

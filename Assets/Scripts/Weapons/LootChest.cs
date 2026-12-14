@@ -31,6 +31,39 @@ public class LootChest : MonoBehaviour
     public bool IsOpened { get { return opened; } }
     bool opened = false;
 
+    // The item lying in the open chest, watched until the player takes it (then the save counts the chest as emptied).
+    GameObject spawnedItem;
+    WeaponPickup spawnedWeaponPickup;
+    WeaponData spawnedWeapon;
+    bool watchingItem;
+
+    void Update()
+    {
+        if (!watchingItem)
+        {
+            return;
+        }
+        // taken = picked up (destroyed), or a weapon swapped for the player's old one
+        bool taken = spawnedItem == null || (spawnedWeaponPickup != null && spawnedWeaponPickup.weapon != spawnedWeapon);
+        if (taken)
+        {
+            watchingItem = false;
+            ItemProgress.MarkChestEmptied(this);
+        }
+    }
+
+    void WatchItem(GameObject item)
+    {
+        spawnedItem = item;
+        spawnedWeaponPickup = item != null ? item.GetComponent<WeaponPickup>() : null;
+        spawnedWeapon = spawnedWeaponPickup != null ? spawnedWeaponPickup.weapon : null;
+        watchingItem = item != null;
+        if (item == null)
+        {
+            ItemProgress.MarkChestEmptied(this); // nothing inside: nothing to bring back
+        }
+    }
+
     void OnTriggerEnter(Collider other)
     {
         if (opened)
@@ -50,6 +83,7 @@ public class LootChest : MonoBehaviour
     IEnumerator Open()
     {
         opened = true;
+        ItemProgress.MarkChestOpened(this); // stays open after loading a save; empty only once the item is taken
 
         ItemData item = ChooseItem();
         GameObject spawned = null;
@@ -62,6 +96,7 @@ public class LootChest : MonoBehaviour
         {
             Debug.Log(name + " opened: empty");
         }
+        WatchItem(spawned);
 
         // the item can't be picked up while the lid is still opening
         Collider[] itemColliders = new Collider[0];
@@ -175,10 +210,11 @@ public class LootChest : MonoBehaviour
 
     // ---------------- save hook (for a future save system) ----------------
 
-    // Call this after loading a save: an opened chest stays open and empty.
-    public void LoadState(bool wasOpened)
+    // Call this after loading a save: an opened chest stays open. If its item wasn't taken yet,
+    // it lies in the chest again (same item: the choice is seeded), otherwise the chest is empty.
+    public void LoadState(bool wasOpened, bool itemTaken = true)
     {
-        if (!wasOpened)
+        if (!wasOpened || opened)
         {
             return;
         }
@@ -186,6 +222,11 @@ public class LootChest : MonoBehaviour
         if (lid != null)
         {
             lid.localRotation = lid.localRotation * Quaternion.Euler(lidOpenAngle, 0f, 0f);
+        }
+        if (!itemTaken)
+        {
+            ItemData item = ChooseItem();
+            WatchItem(item != null ? SpawnItem(item) : null);
         }
     }
 

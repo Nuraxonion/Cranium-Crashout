@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 
+
 public class Health : MonoBehaviour
 {
     [SerializeField] private float maxHealth = 100f;
@@ -138,5 +139,12 @@ public class Health : MonoBehaviour
         isBlocking = false;
         OnHealthChanged?.Invoke(currentHealth, maxHealth);
         IsDead = false;
+    }
+    /// <summary>Heals up to max health. Does nothing while dead or at full health.</summary>
+    public void Heal(float amount)
+    {
+        if (IsDead || amount <= 0f || currentHealth >= maxHealth) return;
+        currentHealth = Mathf.Min(maxHealth, currentHealth + amount);
+        OnHealthChanged?.Invoke(currentHealth, maxHealth);
     }
 }

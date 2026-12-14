@@ -34,7 +34,7 @@ public static class GameInput
     static InputActionMap map;
 
     static InputAction move, look, jump, sprint, crouch, attack, block, aimHead,
-        respawnHead, toggleControls, toggleDebug, unlockCursor, pause;
+        respawnHead, useItem, toggleControls, toggleDebug, unlockCursor, pause;
 
     public static InputAction Move => Get(ref move);
     public static InputAction Look => Get(ref look);
@@ -46,6 +46,8 @@ public static class GameInput
     public static InputAction Block => Get(ref block);
     public static InputAction AimHead => Get(ref aimHead);
     public static InputAction RespawnHead => Get(ref respawnHead);
+    /// <summary>Uses the held consumable (crystal): 1 / gamepad West (X, Square).</summary>
+    public static InputAction UseItem => Get(ref useItem);
     public static InputAction ToggleControls => Get(ref toggleControls);
     public static InputAction ToggleDebug => Get(ref toggleDebug);
     public static InputAction UnlockCursor => Get(ref unlockCursor);
@@ -130,6 +132,7 @@ public static class GameInput
         block = Find("Block");
         aimHead = Find("AimHead");
         respawnHead = Find("RespawnHead");
+        useItem = Find("UseItem");
         toggleControls = Find("ToggleControls");
         toggleDebug = Find("ToggleDebug");
         unlockCursor = Find("UnlockCursor");

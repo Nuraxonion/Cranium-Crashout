@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 /// <summary>
 /// Content of one save slot, stored as JSON (see <see cref="SaveFileStore"/>).
-/// Only where the player continues is saved, never world state: loading starts the level again
-/// at the saved checkpoint, with enemies and puzzles reset.
+/// Saves where the player continues and their items (see <see cref="ItemProgress"/>): loading starts
+/// the level again at the saved checkpoint, with enemies and puzzles reset, but collected crystals
+/// stay gone, opened chests stay open, and the held crystal and weapon come back.
 ///
 /// Add new fields with a default value and raise <see cref="CurrentFormatVersion"/> when old
 /// files need converting; <see cref="formatVersion"/> tells which version a file was written with.
@@ -31,6 +33,19 @@ public class SaveData
     public string screenshot = "";
     /// <summary>Application.version of the build that wrote it.</summary>
     public string gameVersion = "";
+
+    // ---- Items (ItemProgress). Old saves without them load as "nothing collected, no weapon saved".
+
+    /// <summary>Crystals picked up, in all levels (ItemProgress.PickupId).</summary>
+    public List<string> collectedPickups = new List<string>();
+    /// <summary>Chests opened, in all levels (scene + chestId).</summary>
+    public List<string> openedChests = new List<string>();
+    /// <summary>Opened chests whose item was taken (the others get their item back on load).</summary>
+    public List<string> emptiedChests = new List<string>();
+    /// <summary>Asset name of the held crystal; empty = none.</summary>
+    public string heldItem = "";
+    /// <summary>Asset name of the current weapon; empty = none saved (the start weapon is used).</summary>
+    public string weapon = "";
 
     /// <summary>Save time in the player's local time zone (DateTime.MinValue if unreadable).</summary>
     public DateTime SavedAtLocal
