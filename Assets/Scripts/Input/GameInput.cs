@@ -16,7 +16,7 @@ public enum InputScheme
 /// The actions live in the project-wide Input Actions asset (Assets/InputSystem_Actions.inputactions,
 /// registered under Project Settings > Input System Package), map "Player". Edit bindings there;
 /// nothing here needs to change. Also tracks the last used device for the controls overlay and
-/// for gamepad-only behaviour (sprint/crouch toggles, stick camera).
+/// for gamepad-only behaviour (stick camera).
 /// </summary>
 public static class GameInput
 {
@@ -33,14 +33,12 @@ public static class GameInput
     static bool initialized;
     static InputActionMap map;
 
-    static InputAction move, look, jump, sprint, crouch, attack, block, aimHead,
+    static InputAction move, look, jump, attack, block, aimHead,
         respawnHead, useItem, toggleControls, toggleDebug, unlockCursor, pause;
 
     public static InputAction Move => Get(ref move);
     public static InputAction Look => Get(ref look);
     public static InputAction Jump => Get(ref jump);
-    public static InputAction Sprint => Get(ref sprint);
-    public static InputAction Crouch => Get(ref crouch);
     /// <summary>Sword attack; also throws the head while aiming.</summary>
     public static InputAction Attack => Get(ref attack);
     public static InputAction Block => Get(ref block);
@@ -126,8 +124,6 @@ public static class GameInput
         move = Find("Move");
         look = Find("Look");
         jump = Find("Jump");
-        sprint = Find("Sprint");
-        crouch = Find("Crouch");
         attack = Find("Attack");
         block = Find("Block");
         aimHead = Find("AimHead");
@@ -215,7 +211,7 @@ public static class GameInput
         InputSystem.onActionChange -= HandleActionChange;
         initialized = false;
         map = null;
-        move = look = jump = sprint = crouch = attack = block = aimHead = null;
+        move = look = jump = attack = block = aimHead = null;
         respawnHead = toggleControls = toggleDebug = unlockCursor = pause = null;
         CurrentScheme = InputScheme.KeyboardMouse;
         SchemeChanged = null;
