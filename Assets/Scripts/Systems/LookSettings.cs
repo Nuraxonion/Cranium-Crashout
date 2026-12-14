@@ -13,4 +13,7 @@ public static class LookSettings
 
     /// <summary>Flips vertical look on top of the camera's own invert settings.</summary>
     public static bool InvertY => SettingsManager.Instance != null && SettingsManager.Instance.InvertY;
+
+    /// <summary>Option: once a detached head has landed, its camera looks at the body (no free look).</summary>
+    public static bool HeadCameraLooksAtBody => SettingsManager.Instance != null && SettingsManager.Instance.HeadCameraLooksAtBody;
 }
