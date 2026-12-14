@@ -783,6 +783,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Checkpoint
   checkPointLevel: 1
   respawnLocation: {fileID: 1673386483}
+  checkpointId: 
 --- !u!1 &1019490922
 GameObject:
   m_ObjectHideFlags: 0
@@ -1274,7 +1275,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
   maxHealth: 100
-  coneAngle: 70
+  coneAngle: 50
   destroyOnDeath: 0
   destroyDelay: 3
   animator: {fileID: 0}
@@ -1292,12 +1293,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerCombat
   animator: {fileID: 0}
   attackPoint: {fileID: 167852503}
-  attackRange: 1.2
+  attackRange: 1.5
   enemyLayers:
     serializedVersion: 2
     m_Bits: 64
   damage: 20
-  attackCooldown: 0.6
+  attackCooldown: 0.7
   comboResetTime: 1
 --- !u!114 &1105582643
 MonoBehaviour:
@@ -1405,6 +1406,12 @@ MonoBehaviour:
   health: {fileID: 1105582641}
   movement: {fileID: 1105582635}
   respawnDelay: 1.5
+  invulnerableSeconds: 5
+  fadeOutDuration: 0.5
+  fadeInDuration: 0.5
+  fadeColor: {r: 0, g: 0, b: 0, a: 1}
+  headController: {fileID: 0}
+  cameraRig: {fileID: 0}
 --- !u!1 &1124619005
 GameObject:
   m_ObjectHideFlags: 0

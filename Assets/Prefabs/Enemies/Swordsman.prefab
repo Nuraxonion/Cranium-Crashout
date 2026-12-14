@@ -406,7 +406,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f18b28e64e993ea45a8bc23b6e60530c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
-  maxHealth: 100
+  maxHealth: 120
   coneAngle: 70
   destroyOnDeath: 1
   destroyDelay: 5
