@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a98246bb8e633a46be2e54939818354, type: 3}
+  m_Name: SfxLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::SfxLibrary
+  entries:
+  - id: 0
+    clip: {fileID: 8300000, guid: 53f721d0e46c2d64792a62c1e45e6e94, type: 3}
+    volume: 0.8
+    pitchVariation: 0.08
+    spatial: 0
+    minDistance: 2
+    maxDistance: 25
+    minInterval: 0.05
+    skipStart: 0
+  - id: 1
+    clip: {fileID: 8300000, guid: ac958df8188302546a02a1caa8963ff3, type: 3}
+    volume: 0.9
+    pitchVariation: 0.05
+    spatial: 0
+    minDistance: 2
+    maxDistance: 25
+    minInterval: 0
+    skipStart: 0
+  - id: 2
+    clip: {fileID: 8300000, guid: 0c8e81fbfa965c44b91e97a34532d60a, type: 3}
+    volume: 0.8
+    pitchVariation: 0
+    spatial: 0
+    minDistance: 2
+    maxDistance: 25
+    minInterval: 0
+    skipStart: 0
+  - id: 3
+    clip: {fileID: 8300000, guid: 5cce936909a949741a85167db4b6056e, type: 3}
+    volume: 0.8
+    pitchVariation: 0.03
+    spatial: 0
+    minDistance: 2
+    maxDistance: 25
+    minInterval: 0
+    skipStart: 0.35
+  - id: 4
+    clip: {fileID: 8300000, guid: 81617f5929e082049854f4c52072c6ac, type: 3}
+    volume: 0.9
+    pitchVariation: 0.05
+    spatial: 1
+    minDistance: 2
+    maxDistance: 20
+    minInterval: 0
+    skipStart: 0
+  - id: 5
+    clip: {fileID: 8300000, guid: 82a5594a58ed2bc46853b0f030487f9b, type: 3}
+    volume: 0.9
+    pitchVariation: 0.08
+    spatial: 1
+    minDistance: 2
+    maxDistance: 25
+    minInterval: 0
+    skipStart: 0
+  - id: 6
+    clip: {fileID: 8300000, guid: c996a0352bf902b4ab5caa0b06684c74, type: 3}
+    volume: 1
+    pitchVariation: 0.08
+    spatial: 1
+    minDistance: 2
+    maxDistance: 20
+    minInterval: 0.15
+    skipStart: 0.18
+  - id: 7
+    clip: {fileID: 8300000, guid: b37db74049ddb824da336b4aee6c1f2c, type: 3}
+    volume: 0.8
+    pitchVariation: 0.08
+    spatial: 1
+    minDistance: 2
+    maxDistance: 20
+    minInterval: 0
+    skipStart: 0

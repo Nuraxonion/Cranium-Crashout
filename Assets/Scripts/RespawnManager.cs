@@ -1,10 +1,14 @@
 using UnityEngine;
 using System;
 using System.Collections;
+using System.Collections.Generic;
 public class RespawnManager : MonoBehaviour
 {
     
    private Checkpoint currentCheckpoint;
+
+   // Checkpoints whose sound has played, so walking back to an older one stays silent.
+   private readonly HashSet<Checkpoint> heardCheckpoints = new HashSet<Checkpoint>();
 
    /// <summary>Raised when a new checkpoint becomes the respawn point (the save system autosaves here).</summary>
    public event Action<Checkpoint> CheckpointReached;
@@ -98,6 +102,10 @@ public class RespawnManager : MonoBehaviour
       {
           currentCheckpoint = checkpoint;
           Debug.unityLogger.Log("Check Point Set!");
+          if (heardCheckpoints.Add(checkpoint))
+          {
+              GameSfx.Play(SfxId.Checkpoint, checkpoint.transform.position);
+          }
           CheckpointReached?.Invoke(checkpoint);
       }
     
@@ -156,6 +164,10 @@ public class RespawnManager : MonoBehaviour
    public void PlaceAtCheckpoint(Checkpoint checkpoint)
    {
        currentCheckpoint = checkpoint;
+       if (checkpoint != null)
+       {
+           heardCheckpoints.Add(checkpoint); // reached before the save, so no sound for it
+       }
        Vector3 pos = checkpoint ? checkpoint.RespawnLocation.position : startPosition;
        Quaternion rot = checkpoint ? checkpoint.RespawnLocation.rotation : startRotation;
        MoveTo(pos, rot);

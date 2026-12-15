@@ -592,6 +592,7 @@ public abstract class EnemyBase : MonoBehaviour
     private void HandleDied()
     {
         SetState(EnemyState.Dead);
+        GameSfx.Play(SfxId.EnemyDeath, transform.position);
         aggroPending = false;
         telegraphOn = false;
         ClearTint();

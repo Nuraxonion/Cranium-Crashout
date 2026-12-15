@@ -27,6 +27,7 @@ public class ConsumablePickup : MonoBehaviour
         if (consumableManager.TryPickUp(pickup.item))
         {
             ItemProgress.MarkCollected(pickup); // stays gone after loading a save
+            GameSfx.Play(SfxId.Crystal, pickup.transform.position);
             Destroy(pickup.gameObject);
         }
     }
