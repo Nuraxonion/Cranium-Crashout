@@ -77,7 +77,8 @@ public class BindingListView : MonoBehaviour
 
         foreach (InputAction action in map.actions)
         {
-            if (hiddenActions.Contains(action.name))
+            // Own list (debug actions) plus actions of switched-off features (GameFeatures, e.g. Jump).
+            if (hiddenActions.Contains(action.name) || GameFeatures.IsActionHidden(action.name))
             {
                 continue;
             }

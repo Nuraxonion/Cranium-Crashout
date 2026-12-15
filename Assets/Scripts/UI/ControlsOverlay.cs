@@ -134,7 +134,8 @@ public class ControlsOverlay : MonoBehaviour
             {
                 Entry("Move", Label(GameInput.Move, group), key),
                 Entry("Look", Label(GameInput.Look, group), key),
-                Entry("Jump", Label(GameInput.Jump, group), key),
+                // Jumping is switched off for now (GameFeatures).
+                GameFeatures.JumpEnabled ? Entry("Jump", Label(GameInput.Jump, group), key) : null,
             },
             new List<string>
             {
