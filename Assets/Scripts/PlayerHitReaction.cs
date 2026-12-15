@@ -2,7 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Pushes the player back when they take damage. Blocked hits fire no OnDamaged,
-/// so they don't push.
+/// so they don't push. A hit can skip the push (DamageInfo.noKnockback) and/or bump the player
+/// upward instead (DamageInfo.upwardBump, e.g. spikes).
 /// </summary>
 [RequireComponent(typeof(Health))]
 [RequireComponent(typeof(PlayerMovement))]
@@ -32,6 +33,14 @@ public class PlayerHitReaction : MonoBehaviour
 
     private void HandleDamaged(DamageInfo info)
     {
+        if (info.upwardBump > 0f)
+        {
+            movement.Bump(info.upwardBump);
+        }
+        if (info.noKnockback)
+        {
+            return;
+        }
         Vector3 away = transform.position - info.sourcePosition;
         away.y = 0f;
         if (away == Vector3.zero)

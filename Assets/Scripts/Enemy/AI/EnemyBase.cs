@@ -556,7 +556,10 @@ public abstract class EnemyBase : MonoBehaviour
         }
 
         Flash(data.hitFlashColor, data.hitFlashDuration);
-        AddKnockback(AwayFrom(info.sourcePosition) * data.knockbackStrength);
+        if (!info.noKnockback) // e.g. spikes: hurt, but no push
+        {
+            AddKnockback(AwayFrom(info.sourcePosition) * data.knockbackStrength);
+        }
 
         bool unaware = (State == EnemyState.Wander || State == EnemyState.Return) && !aggroPending;
 

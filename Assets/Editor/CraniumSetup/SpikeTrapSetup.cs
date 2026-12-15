@@ -1,12 +1,14 @@
-#if UNITY_EDITOR
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 // Editor helper (not part of the game). Tools -> Cranium Crashout ->
 //   Create Spike Trap Prefab:        builds Assets/Prefabs/Traps/SpikeTrap.prefab from SpikeGround + Spikes
 //   Create Spike Trap Test Scene:    copies Test_Level to SpikeTrap_Test and places a wave group + a single trap
 //   Replace Selected With Spike Traps: swaps selected SpikeGround objects (e.g. 3Hallway(Trap) -> Trap) for the prefab
+//                                      and removes their Spikes (child, or a loose Spikes object on the same spot)
 public static class SpikeTrapSetup
 {
     const string GroundModelPath = "Assets/The Assets/SpikeGround.fbx";
@@ -131,6 +133,9 @@ public static class SpikeTrapSetup
         Debug.Log("SpikeTrapSetup: created " + TestScenePath);
     }
 
+    // A loose Spikes object counts as belonging to a tile if it is this close to it (horizontally, m).
+    const float SpikesMatchRadius = 0.75f;
+
     [MenuItem("Tools/Cranium Crashout/Replace Selected With Spike Traps")]
     static void ReplaceSelected()
     {
@@ -144,24 +149,85 @@ public static class SpikeTrapSetup
             return;
         }
 
-        int count = 0;
+        Undo.SetCurrentGroupName("Replace with SpikeTrap");
+        int undoGroup = Undo.GetCurrentGroup();
+
+        // Loose Spikes in the open scene that are not part of a SpikeTrap yet.
+        var looseSpikes = new List<Transform>();
+        foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (t.name.StartsWith("Spikes") && t.gameObject.scene == SceneManager.GetActiveScene()
+                && t.GetComponentInParent<SpikeTrap>(true) == null
+                && (t.parent == null || !t.parent.name.StartsWith("Spikes"))) // the model's root only, not its parts
+            {
+                looseSpikes.Add(t);
+            }
+        }
+
+        int replaced = 0;
+        int spikesWithTile = 0;
+        int spikesRemoved = 0;
+        var noSpikes = new List<string>();
         foreach (GameObject old in Selection.gameObjects)
         {
-            if (!old.name.StartsWith("SpikeGround"))
+            if (old == null || !old.name.StartsWith("SpikeGround"))
             {
                 continue;
             }
 
+            // Spikes under the tile go with it. Otherwise remove the nearest loose Spikes on the tile.
+            bool hasChildSpikes = looseSpikes.Exists(s => s != null && s.IsChildOf(old.transform));
+            Transform match = null;
+            if (!hasChildSpikes)
+            {
+                float best = SpikesMatchRadius;
+                foreach (Transform s in looseSpikes)
+                {
+                    if (s == null)
+                    {
+                        continue;
+                    }
+                    Vector3 d = s.position - old.transform.position;
+                    d.y = 0f;
+                    if (d.magnitude <= best)
+                    {
+                        best = d.magnitude;
+                        match = s;
+                    }
+                }
+            }
+
             GameObject trap = (GameObject)PrefabUtility.InstantiatePrefab(prefab, old.transform.parent);
             Undo.RegisterCreatedObjectUndo(trap, "Replace with SpikeTrap");
+            trap.name = ("SpikeTrap " + old.name.Substring("SpikeGround".Length).Trim()).Trim();
             trap.transform.SetPositionAndRotation(old.transform.position - Vector3.up * 0.02f, old.transform.rotation);
             trap.transform.SetSiblingIndex(old.transform.GetSiblingIndex());
-            Undo.DestroyObjectImmediate(old);
-            count++;
-        }
 
-        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        Debug.Log("SpikeTrapSetup: replaced " + count + " SpikeGround object(s). Select only SpikeGround objects.");
+            if (hasChildSpikes)
+            {
+                spikesWithTile++;
+                looseSpikes.RemoveAll(s => s != null && s.IsChildOf(old.transform));
+            }
+            else if (match != null)
+            {
+                looseSpikes.Remove(match);
+                Undo.DestroyObjectImmediate(match.gameObject);
+                spikesRemoved++;
+            }
+            else
+            {
+                noSpikes.Add(old.name);
+            }
+
+            Undo.DestroyObjectImmediate(old);
+            replaced++;
+        }
+        Undo.CollapseUndoOperations(undoGroup);
+
+        EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log($"SpikeTrapSetup: replaced {replaced} SpikeGround tile(s). Spikes removed with their tile: {spikesWithTile}, " +
+                  $"loose Spikes removed by position: {spikesRemoved}." +
+                  (noSpikes.Count > 0 ? " No Spikes found for: " + string.Join(", ", noSpikes) + "." : "") +
+                  " Select only SpikeGround objects.");
     }
 }
-#endif

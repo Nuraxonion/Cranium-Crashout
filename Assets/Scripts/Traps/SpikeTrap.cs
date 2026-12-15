@@ -9,6 +9,8 @@ using UnityEngine;
 /// Hurts the player's body only: the head (attached or thrown) is never hit.
 /// With "Hurts Enemies" on, enemies standing on it take damage too.
 /// Each living thing is hit at most once per pop.
+/// A hit doesn't push: the player gets a small upward bump instead, enemies stay where they are.
+/// Damage goes through Health.TakeDamage, so it counts toward the head knock-off like any hit.
 ///
 /// Runs on its own (Auto Cycle) or is driven by a <see cref="SpikeTrapGroup"/>.
 /// </summary>
@@ -43,6 +45,12 @@ public class SpikeTrap : MonoBehaviour
     [Header("Damage")]
     [Min(0f)] public float damage = 20f;
 
+    [Tooltip("Upward bump (m/s) for the player on a hit, instead of a push. 0 = none.")]
+    [Min(0f)] public float bumpSpeed = 3f;
+
+    [Tooltip("Layers checked for things to hurt (the player is on Default, enemies on Enemy).")]
+    public LayerMask hitLayers = (1 << 0) | (1 << 6);
+
     [Tooltip("Also hurt enemies that stand on the trap.")]
     public bool hurtsEnemies = false;
 
@@ -63,6 +71,8 @@ public class SpikeTrap : MonoBehaviour
     private float raised; // 0 = down, 1 = fully out
     private bool retracting;
     private readonly HashSet<Health> hitThisPop = new HashSet<Health>();
+    private readonly Collider[] overlapBuffer = new Collider[32]; // reused every check: no garbage
+    private Coroutine autoLoop;
 
     private void Awake()
     {
@@ -84,24 +94,69 @@ public class SpikeTrap : MonoBehaviour
 
         upPosition = spikes.localPosition;
         downPosition = upPosition - Vector3.up * GetRetractDistance();
+        initialized = true;
         SetRaised(0f);
     }
 
     private void Start()
     {
-        if (autoCycle)
+        started = true;
+        StartAutoLoop();
+    }
+
+    private bool started;
+    private bool initialized; // Awake found the parts (else the trap switched itself off)
+
+    // Re-enabled after being switched off: carry on with the own loop (Start only runs once).
+    private void OnEnable()
+    {
+        if (started)
         {
-            StartCoroutine(AutoLoop());
+            StartAutoLoop();
         }
     }
 
-    /// <summary>Runs one pop (out, stay, back down). Does nothing if a pop is already running.</summary>
-    public void Trigger()
+    // Disabling stops every coroutine: reset, so a SpikeTrapGroup never waits for a pop that will never end.
+    private void OnDisable()
+    {
+        StopAllCoroutines();
+        autoLoop = null;
+        IsBusy = false;
+        retracting = false;
+        if (initialized)
+        {
+            SetRaised(0f);
+        }
+    }
+
+    private void StartAutoLoop()
+    {
+        if (autoCycle && autoLoop == null)
+        {
+            autoLoop = StartCoroutine(AutoLoop());
+        }
+    }
+
+    /// <summary>
+    /// Runs one pop (out, stay, back down), after <paramref name="delay"/> seconds. Does nothing if a pop
+    /// is already running or waiting. The trap counts as busy from this call on.
+    /// </summary>
+    public void Trigger(float delay = 0f)
     {
         if (!IsBusy && isActiveAndEnabled)
         {
-            StartCoroutine(Pop());
+            IsBusy = true;
+            StartCoroutine(DelayedPop(delay));
         }
+    }
+
+    private IEnumerator DelayedPop(float delay)
+    {
+        if (delay > 0f)
+        {
+            yield return new WaitForSeconds(delay);
+        }
+        yield return Pop();
     }
 
     private IEnumerator AutoLoop()
@@ -115,6 +170,7 @@ public class SpikeTrap : MonoBehaviour
             yield return Pop();
             yield return new WaitForSeconds(downTime);
         }
+        autoLoop = null;
     }
 
     private IEnumerator Pop()
@@ -167,10 +223,11 @@ public class SpikeTrap : MonoBehaviour
     private void HurtWhatIsOnTop()
     {
         GetHurtZone(out Vector3 center, out Vector3 halfSize);
-        Collider[] hits = Physics.OverlapBox(center, halfSize, transform.rotation, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.OverlapBoxNonAlloc(center, halfSize, overlapBuffer, transform.rotation, hitLayers, QueryTriggerInteraction.Ignore);
 
-        foreach (Collider hit in hits)
+        for (int i = 0; i < count; i++)
         {
+            Collider hit = overlapBuffer[i];
             // Body only: the head is never hurt by spikes, attached or thrown.
             if (hit.GetComponentInParent<HeadController>() != null)
             {
@@ -192,8 +249,8 @@ public class SpikeTrap : MonoBehaviour
 
             hitThisPop.Add(health);
 
-            // The source is straight below the target: no direction to block from,
-            // and enemies are not pushed sideways.
+            // The source is straight below the target, so there is no direction to block from.
+            // No push (noKnockback); the player gets a small upward bump instead.
             Vector3 below = health.transform.position;
             below.y = center.y - halfSize.y;
 
@@ -202,7 +259,9 @@ public class SpikeTrap : MonoBehaviour
                 amount = damage,
                 sourcePosition = below,
                 attacker = gameObject,
-                unblockable = true
+                unblockable = true,
+                noKnockback = true,
+                upwardBump = isPlayer ? bumpSpeed : 0f,
             });
         }
     }
