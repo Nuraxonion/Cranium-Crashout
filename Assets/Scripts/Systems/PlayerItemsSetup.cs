@@ -10,6 +10,7 @@ using UnityEngine.SceneManagement;
 /// - PlayerWeapon and PlayerBuffs on the player root (with the start weapon if the scene gives none)
 /// - ConsumableManager on Body, with an "Item hold point" child
 /// - a "ConsumablePickupTrigger" child on Body (trigger capsule + ConsumablePickup)
+/// - HeadKnockoff on the player root (head comes off after a lot of damage in a short time), with the values below
 /// </summary>
 public class PlayerItemsSetup : MonoBehaviour
 {
@@ -31,6 +32,12 @@ public class PlayerItemsSetup : MonoBehaviour
     [SerializeField] private bool addPlayerWeapon = true;
     [Tooltip("Weapon the player starts with when the scene gives none (a PlayerWeapon added here, or one with Current Weapon empty). A weapon set in the scene is kept. Empty = start without a weapon.")]
     [SerializeField] private WeaponData startWeapon;
+
+    [Header("Head knock-off")]
+    [Tooltip("Add HeadKnockoff to the player if it has none: the head is knocked off when the player takes a lot of damage in a short time.")]
+    [SerializeField] private bool addHeadKnockoff = true;
+    [Tooltip("Values for the head knock-off. Applied live, also while playing.")]
+    [SerializeField] private HeadKnockoffSettings headKnockoff = new HeadKnockoffSettings();
 
     private GameObject setUpPlayer;
     private float nextFindTime;
@@ -75,6 +82,12 @@ public class PlayerItemsSetup : MonoBehaviour
         if (player.GetComponent<PlayerBuffs>() == null)
         {
             player.AddComponent<PlayerBuffs>();
+        }
+
+        // A HeadKnockoff the scene already has keeps its own values.
+        if (addHeadKnockoff && player.GetComponent<HeadKnockoff>() == null && player.GetComponent<Health>() != null)
+        {
+            player.AddComponent<HeadKnockoff>().Settings = headKnockoff;
         }
 
         PlayerWeapon weapon = player.GetComponentInChildren<PlayerWeapon>(true);
