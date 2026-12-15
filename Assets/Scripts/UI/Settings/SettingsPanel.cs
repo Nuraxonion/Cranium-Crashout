@@ -78,7 +78,7 @@ public class SettingsPanel : MonoBehaviour
     private void Update()
     {
         // Only the panel on top reacts (not while closing or covered by a dialog).
-        if (!panel.IsOpen || (group != null && !group.interactable) || tabs.Count < 2)
+        if (!panel.IsOpen || (group != null && !group.interactable) || tabs.Count < 2 || BindingRebinder.BlocksMenuInput)
         {
             return;
         }

@@ -96,6 +96,12 @@ public static class GameInput
     /// <summary>Raised when bindings change (e.g. rebinding), so labels can be rebuilt.</summary>
     public static event Action BindingsChanged;
 
+    /// <summary>Raises <see cref="BindingsChanged"/> by hand, e.g. after a rebind, a reset or loading saved bindings, so every key name refreshes.</summary>
+    public static void NotifyBindingsChanged()
+    {
+        BindingsChanged?.Invoke();
+    }
+
     /// <summary>True if the action's current input comes from a gamepad.</summary>
     public static bool IsFromGamepad(InputAction action)
     {

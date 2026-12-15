@@ -67,7 +67,7 @@ public class PanelNavigator : MonoBehaviour
         }
 
         InputAction cancel = module.cancel != null ? module.cancel.action : null;
-        if (cancel != null && cancel.WasPressedThisFrame() && Time.frameCount != enabledFrame)
+        if (cancel != null && cancel.WasPressedThisFrame() && Time.frameCount != enabledFrame && !BindingRebinder.BlocksMenuInput)
         {
             Back();
         }
