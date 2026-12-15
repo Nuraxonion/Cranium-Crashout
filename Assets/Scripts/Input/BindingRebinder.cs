@@ -18,6 +18,7 @@ using UnityEngine.UI;
 ///   can't become a new key. Move, Look and Pause (and the hidden debug actions) can't be rebound.
 /// - A key another action already uses (same device) is rejected and the old key stays.
 ///   SkipCutscene is left out of that check: it shares Space / A with Jump on purpose.
+///   Actions of switched-off features (<see cref="GameFeatures"/>, e.g. Jump) are left out too and can't be rebound.
 /// - While it runs, and until the pressed key is released, menus ignore input
 ///   (<see cref="BlocksMenuInput"/>), so Esc only cancels the rebind.
 /// - Saving is done by <see cref="SettingsManager"/> (binding overrides as JSON).
@@ -94,6 +95,7 @@ public static class BindingRebinder
         return action != null
             && action.type == InputActionType.Button
             && !FixedActions.Contains(action.name)
+            && !GameFeatures.IsActionHidden(action.name)
             && BindingIndex(action, group) >= 0;
     }
 
@@ -285,7 +287,7 @@ public static class BindingRebinder
         InputBinding mask = InputBinding.MaskByGroup(group);
         foreach (InputAction other in action.actionMap.actions)
         {
-            if (other == action || other.name == SkipCutsceneAction)
+            if (other == action || other.name == SkipCutsceneAction || GameFeatures.IsActionHidden(other.name))
             {
                 continue;
             }
