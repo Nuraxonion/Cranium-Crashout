@@ -126,6 +126,13 @@ public class TrajectoryPredictor : MonoBehaviour
 
     // ------------------------------------------------------------------ public API
 
+    /// <summary>Colour of the dots (its alpha is multiplied with Base Opacity). Starts as Dot Color.</summary>
+    public Color DotColor
+    {
+        get => dotColor;
+        set => dotColor = value;
+    }
+
     /// <summary>Shows or hides the dots.</summary>
     public void SetTrajectoryVisible(bool show)
     {

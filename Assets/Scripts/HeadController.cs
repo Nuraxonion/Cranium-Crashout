@@ -40,6 +40,13 @@ public class HeadController : MonoBehaviour
     [Tooltip("A thrown head only stuns and damages an enemy if it hits it in flight (before touching the ground) at least this fast (m/s).")]
     [SerializeField, Min(0f)] private float minHitSpeed = 2f;
 
+    [Header("Drop (throw mode)")]
+    [Tooltip("A dropped head is stopped dead on its first ground contact; afterwards it gets this linear damping, so a push from an enemy dies out quickly instead of sending it rolling.")]
+    [SerializeField, Min(0f)] private float dropSettleLinearDamping = 4f;
+
+    [Tooltip("Angular damping of a dropped head after its first ground contact, so it doesn't keep spinning or rolling.")]
+    [SerializeField, Min(0f)] private float dropSettleAngularDamping = 10f;
+
     [Header("Landing")]
     [Tooltip("A detached head counts as landed on its first contact with ground: a surface whose normal points up at least this much (0..1, 0.5 = up to 60 degree slopes). Used by the head camera option.")]
     [SerializeField, Range(0f, 1f)] private float groundNormalMinY = 0.5f;
@@ -59,6 +66,9 @@ public class HeadController : MonoBehaviour
     private Vector3 attachedLocalScale;
     private float detachTime;
     private float slowSince = -1f; // when the detached head became slow, -1 = not slow
+    private float defaultLinearDamping;  // the Rigidbody's own values, restored on every detach and reattach
+    private float defaultAngularDamping;
+    private bool dropSettled;
     private readonly HashSet<EnemyBase> hitThisThrow = new HashSet<EnemyBase>(); // each enemy is hit once per throw
     
 
@@ -73,6 +83,12 @@ public class HeadController : MonoBehaviour
 
     /// <summary>True if the current detach was a throw by the player (Launch), false if it was knocked off (Detach).</summary>
     public bool WasThrown { get; private set; }
+
+    /// <summary>False for a throw that must not deal damage (the Drop throw mode). It can still stun.</summary>
+    public bool DealsDamage { get; private set; }
+
+    /// <summary>True if the current detach was a Drop (throw mode): no spin, stops on the first ground contact.</summary>
+    public bool IsDrop { get; private set; }
 
     /// <summary>True once a detached head has sat out its pickup cooldown.</summary>
     public bool CanBePickedUp => !IsAttached && Time.time - detachTime >= pickupCooldown;
@@ -116,6 +132,8 @@ public class HeadController : MonoBehaviour
         body = GetComponent<Rigidbody>();
         sphere = GetComponent<SphereCollider>();
         attachedLocalScale = transform.localScale;
+        defaultLinearDamping = body.linearDamping;
+        defaultAngularDamping = body.angularDamping;
 
         EnterAttachedState();
     }
@@ -161,7 +179,7 @@ public class HeadController : MonoBehaviour
     /// </summary>
     public void Detach(Vector3 force)
     {
-        LaunchHead(ComputeLaunchVelocity(force), thrown: false);
+        LaunchHead(ComputeLaunchVelocity(force), thrown: false, dealsDamage: false, drop: false);
     }
 
     /// <summary>
@@ -170,11 +188,20 @@ public class HeadController : MonoBehaviour
     /// </summary>
     public void Launch(Vector3 velocity)
     {
-        LaunchHead(velocity, thrown: true);
+        LaunchHead(velocity, thrown: true, dealsDamage: true, drop: false);
+    }
+
+    /// <summary>
+    /// The Drop throw mode: launched with exactly <paramref name="velocity"/> like a throw, but without spin,
+    /// it deals no damage (can still stun), and it stops dead on its first ground contact.
+    /// </summary>
+    public void Drop(Vector3 velocity)
+    {
+        LaunchHead(velocity, thrown: true, dealsDamage: false, drop: true);
     }
 
     // Shared by the throw (thrown = true) and a knock-off (thrown = false).
-    private void LaunchHead(Vector3 velocity, bool thrown)
+    private void LaunchHead(Vector3 velocity, bool thrown, bool dealsDamage, bool drop)
     {
         if (!IsAttached)
         {
@@ -183,6 +210,14 @@ public class HeadController : MonoBehaviour
 
         // Unparent while still kinematic, so physics takes over from a settled world pose.
         transform.SetParent(null, worldPositionStays: true);
+
+        // Hand physics the exact pose the trajectory was predicted from. The head was moved by its
+        // Transform while held; with interpolation switched on below, Unity could otherwise start the
+        // flight from the Rigidbody's last synced pose (up to one physics step old) instead.
+        body.position = transform.position;
+        body.rotation = transform.rotation;
+        body.linearDamping = defaultLinearDamping;
+        body.angularDamping = defaultAngularDamping;
 
         // The collider must be enabled before IgnoreCollision, or the pairing won't register.
         sphere.enabled = true;
@@ -214,11 +249,18 @@ public class HeadController : MonoBehaviour
         body.linearVelocity = velocity;
         body.angularVelocity = Vector3.zero;
 
-        body.AddTorque(UnityEngine.Random.insideUnitSphere * launchTorque, ForceMode.Impulse);
+        // Spin only changes how it bounces and rolls, not the flight. A Drop gets none, so it stays put.
+        if (!drop)
+        {
+            body.AddTorque(UnityEngine.Random.insideUnitSphere * launchTorque, ForceMode.Impulse);
+        }
 
         HasLanded = false;
         slowSince = -1f;
         WasThrown = thrown;
+        DealsDamage = dealsDamage;
+        IsDrop = drop;
+        dropSettled = false;
         hitThisThrow.Clear();
         IsAttached = false;
         OnDetached?.Invoke();
@@ -316,6 +358,8 @@ public class HeadController : MonoBehaviour
     {
         body.isKinematic = true;
         body.useGravity = false;
+        body.linearDamping = defaultLinearDamping; // the next throw's prediction reads these
+        body.angularDamping = defaultAngularDamping;
 
         // Interpolation must go off while parented: an interpolating kinematic body writes
         // its own pose into the transform every frame, overwriting the movement the parent
@@ -360,6 +404,17 @@ public class HeadController : MonoBehaviour
         {
             HasLanded = true;
         }
+
+        // A Drop stops dead where it first touches the ground, then gets high damping so it stays there.
+        // It stays awake (sleepThreshold 0), so enemies can still push it and the pickup trigger still works.
+        if (IsDrop && !dropSettled && TouchesGround(collision))
+        {
+            dropSettled = true;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            body.linearDamping = dropSettleLinearDamping;
+            body.angularDamping = dropSettleAngularDamping;
+        }
     }
 
     // Thrown head: in flight and fast enough -> stun, then damage, once per enemy per throw.
@@ -385,7 +440,7 @@ public class HeadController : MonoBehaviour
         enemy.Stun();
 
         Health health = enemy.GetComponent<Health>();
-        if (health == null || health.IsDead || hitDamage <= 0f)
+        if (health == null || health.IsDead || hitDamage <= 0f || !DealsDamage)
         {
             return;
         }
