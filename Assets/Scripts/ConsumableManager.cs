@@ -13,6 +13,9 @@ public class ConsumableManager : MonoBehaviour
     /// <summary>The crystal held right now (null = none). Saved by ItemProgress.</summary>
     public ConsumableData HeldItem => heldItem;
 
+    /// <summary>Raised after the held item was used (PlayerAnimator plays the use animation).</summary>
+    public event System.Action<ConsumableData> ItemUsed;
+
     void Update()
     {
         // UseItem lives in the Player map, which the pause menu switches off. A scene load does not, so check it here.
@@ -55,8 +58,10 @@ public class ConsumableManager : MonoBehaviour
         Health health = ItemUser.GetComponent<Health>();
         if (health != null && health.IsDead) return; // keep the item, a dead player can't use it
 
+        ConsumableData used = heldItem;
         heldItem.Use(ItemUser);
         heldItem = null;
         if (heldModel != null) Destroy(heldModel);
+        ItemUsed?.Invoke(used);
     }
 }
