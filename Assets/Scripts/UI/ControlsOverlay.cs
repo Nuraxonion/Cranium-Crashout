@@ -144,6 +144,7 @@ public class ControlsOverlay : MonoBehaviour
                 ThrowStrengthEntry(group, key),
                 Entry("Respawn head", Label(GameInput.RespawnHead, group), key),
                 Entry("Use item", Label(GameInput.UseItem, group), key),
+                Entry("Interact", Label(GameInput.Interact, group), key),
             },
             new List<string>
             {
