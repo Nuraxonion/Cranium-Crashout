@@ -151,8 +151,8 @@ public class SceneLoader : MonoBehaviour
     [ContextMenu("Test: Load MainMenu")]
     private void TestLoadMainMenu() => Load(SceneNames.MainMenu);
 
-    [ContextMenu("Test: Load Level 1")]
-    private void TestLoadLevel1() => Load(SceneNames.Level1);
+    [ContextMenu("Test: Load Level2")]
+    private void TestLoadLevel2() => Load(SceneNames.Level2);
 
     [ContextMenu("Test: Load Test_Level")]
     private void TestLoadTestLevel() => Load(SceneNames.TestLevel);

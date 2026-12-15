@@ -97686,9 +97686,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 1755713313}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c3ff656ebf83c964da1757e6a67d82d0, type: 3}
+  m_Script: {fileID: 11500000, guid: 4381b49839b3a354aba41c6630f0a120, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MemoryLoader
+  m_EditorClassIdentifier: Assembly-CSharp::LevelExit
+  memoryScene: Memory 1
 --- !u!1001 &1758101749
 PrefabInstance:
   m_ObjectHideFlags: 0

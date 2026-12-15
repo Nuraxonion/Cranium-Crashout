@@ -96,6 +96,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "SkipCutscene",
+                    "type": "Button",
+                    "id": "5e2b7c1a-9d43-4f6e-8a1b-3c7d2e9f4a60",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "ToggleControls",
                     "type": "Button",
                     "id": "bc9ae600-3387-4733-a1f5-731d5b56203c",
@@ -394,6 +403,28 @@
                     "processors": "",
                     "groups": "Gamepad",
                     "action": "ThrowWeaker",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "8a4f1d2e-6b3c-4e7a-9f5d-1c2b3a4d5e61",
+                    "path": "<Keyboard>/space",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "SkipCutscene",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b7c3e9a1-2d4f-4a6b-8c1e-5f3a7d9b2c62",
+                    "path": "<Gamepad>/buttonSouth",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "SkipCutscene",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
