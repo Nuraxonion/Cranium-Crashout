@@ -38,7 +38,33 @@ public class WeaponDropper : MonoBehaviour
             return;
         }
 
-        WeaponData weapon = possibleWeapons[Random.Range(0, possibleWeapons.Length)];
-        WeaponPickup.Spawn(pickupPrefab, weapon, transform.position);
+        // pick among the filled slots only (empty slots in the list are skipped)
+        int filled = 0;
+        foreach (WeaponData w in possibleWeapons)
+        {
+            if (w != null)
+            {
+                filled++;
+            }
+        }
+        if (filled == 0)
+        {
+            return;
+        }
+
+        int pick = Random.Range(0, filled);
+        foreach (WeaponData w in possibleWeapons)
+        {
+            if (w == null)
+            {
+                continue;
+            }
+            if (pick == 0)
+            {
+                WeaponPickup.Spawn(pickupPrefab, w, transform.position);
+                return;
+            }
+            pick--;
+        }
     }
 }

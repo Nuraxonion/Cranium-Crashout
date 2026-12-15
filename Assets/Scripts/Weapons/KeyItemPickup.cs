@@ -20,7 +20,8 @@ public class KeyItemPickup : MonoBehaviour
             return;
         }
 
-        Debug.Log("Picked up: " + item.itemName + " (inventory comes later)");
+        string itemName = item != null ? item.itemName : "(no item assigned)";
+        Debug.Log("Picked up: " + itemName + " (inventory comes later)");
         Destroy(gameObject);
     }
 }

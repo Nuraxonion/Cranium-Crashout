@@ -12,6 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bcafe0e500a451f45b2e69f55b519881, type: 3}
   m_Name: Sword
   m_EditorClassIdentifier: Assembly-CSharp::WeaponData
+  itemName: Sword
+  model: {fileID: 0}
   weaponName: Sword
   damage: 20
   attackRange: 1.2

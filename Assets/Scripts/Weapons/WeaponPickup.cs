@@ -60,7 +60,7 @@ public class WeaponPickup : MonoBehaviour
         }
     }
 
-    // Enemies (and later chests / weapon racks) use this to drop a weapon
+    // Enemies (and later chests) use this to drop a weapon
     public static void Spawn(WeaponPickup prefab, WeaponData weapon, Vector3 position)
     {
         WeaponPickup pickup = Instantiate(prefab, position, Quaternion.identity);
