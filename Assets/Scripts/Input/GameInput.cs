@@ -34,7 +34,7 @@ public static class GameInput
     static InputActionMap map;
 
     static InputAction move, look, jump, attack, block, aimHead,
-        respawnHead, useItem, throwStronger, throwWeaker, skipCutscene, toggleControls, toggleDebug, unlockCursor, pause;
+        respawnHead, useItem, throwStronger, throwWeaker, skipCutscene, interact, toggleControls, toggleDebug, unlockCursor, pause;
 
     public static InputAction Move => Get(ref move);
     public static InputAction Look => Get(ref look);
@@ -52,6 +52,8 @@ public static class GameInput
     public static InputAction ThrowWeaker => Get(ref throwWeaker);
     /// <summary>Held to skip a memory cutscene (Space / A).</summary>
     public static InputAction SkipCutscene => Get(ref skipCutscene);
+    /// <summary>Interact with something nearby, e.g. open or close a door (E / B).</summary>
+    public static InputAction Interact => Get(ref interact);
     public static InputAction ToggleControls => Get(ref toggleControls);
     public static InputAction ToggleDebug => Get(ref toggleDebug);
     public static InputAction UnlockCursor => Get(ref unlockCursor);
@@ -93,6 +95,12 @@ public static class GameInput
 
     /// <summary>Raised when bindings change (e.g. rebinding), so labels can be rebuilt.</summary>
     public static event Action BindingsChanged;
+
+    /// <summary>Raises <see cref="BindingsChanged"/> by hand, e.g. after a rebind, a reset or loading saved bindings, so every key name refreshes.</summary>
+    public static void NotifyBindingsChanged()
+    {
+        BindingsChanged?.Invoke();
+    }
 
     /// <summary>True if the action's current input comes from a gamepad.</summary>
     public static bool IsFromGamepad(InputAction action)
@@ -138,6 +146,7 @@ public static class GameInput
         throwStronger = Find("ThrowStronger");
         throwWeaker = Find("ThrowWeaker");
         skipCutscene = Find("SkipCutscene");
+        interact = Find("Interact");
         toggleControls = Find("ToggleControls");
         toggleDebug = Find("ToggleDebug");
         unlockCursor = Find("UnlockCursor");
@@ -221,7 +230,7 @@ public static class GameInput
         initialized = false;
         map = null;
         move = look = jump = attack = block = aimHead = null;
-        respawnHead = useItem = throwStronger = throwWeaker = skipCutscene = toggleControls = toggleDebug = unlockCursor = pause = null;
+        respawnHead = useItem = throwStronger = throwWeaker = skipCutscene = interact = toggleControls = toggleDebug = unlockCursor = pause = null;
         CurrentScheme = InputScheme.KeyboardMouse;
         SchemeChanged = null;
         BindingsChanged = null;

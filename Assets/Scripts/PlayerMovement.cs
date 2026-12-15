@@ -118,7 +118,8 @@ private void CheckInput(Vector3 input, bool blockHeld)
 
         // Coyote time: a jump still counts shortly after walking off a ledge. Clearing
         // lastGroundedTime on the jump is what stops a second jump in the air.
-        if (GameInput.Jump.IsPressed() && canMove && canJump())
+        // Jumping is switched off for now (GameFeatures.JumpEnabled), whatever Jump Power says.
+        if (GameFeatures.JumpEnabled && GameInput.Jump.IsPressed() && canMove && canJump())
         {
             _moveDirection.y = jumpPower;
             lastGroundedTime = float.NegativeInfinity;

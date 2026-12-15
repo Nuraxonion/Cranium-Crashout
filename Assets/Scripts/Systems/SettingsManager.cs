@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// Holds the player's settings. Loads them from PlayerPrefs when the persistent Systems object
@@ -13,6 +14,9 @@ using UnityEngine;
 ///
 /// Sensitivities are multipliers on the camera's own Inspector values (1 = unchanged), so the
 /// PlayerSettings ScriptableObject is never written to at runtime.
+///
+/// Changed keys (<see cref="BindingRebinder"/>) are stored as the Input System's binding overrides (JSON)
+/// with the Controls settings, loaded at startup, and removed by the Controls tab's "Reset to defaults".
 /// </summary>
 public class SettingsManager : MonoBehaviour
 {
@@ -265,6 +269,8 @@ public class SettingsManager : MonoBehaviour
         subtitleBackgroundOpacity = Mathf.Clamp01(PlayerPrefs.GetFloat(SettingsKeys.SubtitleBackgroundOpacity, Defaults.SubtitleBackgroundOpacity));
         showSpeakerName = GetBool(SettingsKeys.ShowSpeakerName, Defaults.ShowSpeakerName);
 
+        LoadBindings();
+
         HasUnsavedChanges = false;
         RaiseAll();
     }
@@ -278,6 +284,7 @@ public class SettingsManager : MonoBehaviour
         PlayerPrefs.SetFloat(SettingsKeys.StickSensitivity, stickSensitivity);
         SetBoolPref(SettingsKeys.InvertY, invertY);
         SetBoolPref(SettingsKeys.HeadCameraLooksAtBody, headCameraLooksAtBody);
+        SaveBindings();
 
         PlayerPrefs.SetInt(SettingsKeys.DisplayMode, (int)displayMode);
         PlayerPrefs.SetInt(SettingsKeys.ResolutionWidth, resolutionWidth);
@@ -308,6 +315,7 @@ public class SettingsManager : MonoBehaviour
                 stickSensitivity = Defaults.StickSensitivity;
                 invertY = Defaults.InvertY;
                 headCameraLooksAtBody = Defaults.HeadCameraLooksAtBody;
+                ResetBindings();
                 break;
             case SettingsCategory.Video:
                 displayMode = Defaults.DisplayMode;
@@ -331,6 +339,12 @@ public class SettingsManager : MonoBehaviour
         Changed(category);
     }
 
+    /// <summary>A key was changed (BindingRebinder): counts as an unsaved Controls change.</summary>
+    public void MarkBindingsChanged()
+    {
+        Changed(SettingsCategory.Controls);
+    }
+
     /// <summary>Raises the change event of every category (e.g. after loading).</summary>
     public void RaiseAll()
     {
@@ -341,6 +355,54 @@ public class SettingsManager : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- Helpers
+
+    // ---------------------------------------------------------------- Key bindings
+
+    // The project-wide actions asset (the one GameInput uses), so overrides apply everywhere.
+    private static InputActionAsset BindingAsset => InputSystem.actions;
+
+    private static void LoadBindings()
+    {
+        InputActionAsset asset = BindingAsset;
+        if (asset == null)
+        {
+            return;
+        }
+        asset.RemoveAllBindingOverrides();
+        string json = PlayerPrefs.GetString(SettingsKeys.Bindings, "");
+        if (!string.IsNullOrEmpty(json))
+        {
+            try
+            {
+                asset.LoadBindingOverridesFromJson(json);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"SettingsManager: saved key bindings couldn't be read, using the defaults. ({exception.Message})");
+                asset.RemoveAllBindingOverrides();
+            }
+        }
+        GameInput.NotifyBindingsChanged();
+    }
+
+    private static void SaveBindings()
+    {
+        InputActionAsset asset = BindingAsset;
+        if (asset != null)
+        {
+            PlayerPrefs.SetString(SettingsKeys.Bindings, asset.SaveBindingOverridesAsJson());
+        }
+    }
+
+    private static void ResetBindings()
+    {
+        InputActionAsset asset = BindingAsset;
+        if (asset != null)
+        {
+            asset.RemoveAllBindingOverrides();
+        }
+        GameInput.NotifyBindingsChanged();
+    }
 
     private void Changed(SettingsCategory category)
     {
