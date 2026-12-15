@@ -4,6 +4,8 @@ using UnityEngine;
 /// Camera-relative movement with combat-aware rotation:
 /// free movement turns toward the walk direction; aiming the head, blocking and attacking
 /// face the camera's yaw instead, so WASD strafes and walks backwards during them.
+/// While the head is detached (thrown or knocked off) none of this faces the camera: the body
+/// keeps its facing, or follows the walk direction, and attacks and blocks go that way.
 /// Standing still outside combat never turns the body, so the camera can orbit freely.
 /// </summary>
 [RequireComponent(typeof(CharacterController))]
@@ -19,19 +21,13 @@ public class PlayerMovement : MonoBehaviour
     [Tooltip("How long the body keeps facing the camera direction after an attack's hit check (s).")]
     [SerializeField] private float attackFacingHold = 0.3f;
 
-    [Header("Gamepad")]
-    [Tooltip("On a gamepad, Sprint (L3) and Crouch (B) toggle instead of having to be held: your thumbs are on the sticks. Sprint switches off when you stop moving. Keyboard keys are always held.")]
-    [SerializeField] private bool gamepadToggleSprintCrouch = true;
-
-    public float walkSpeed = 6f;
-    public float runSpeed = 12f;
+    [Header("Movement")]
+    [Tooltip("Move speed (m/s). There is one speed: no sprint, no crouch. The Movement Speed crystal multiplies it.")]
+    public float moveSpeed = 8f;
     public float jumpPower = 7f;
     [SerializeField] private float coyoteTime = 0.12f;
     [SerializeField] private float groundedStick = -2f;
     public float gravity = 10f;
-    public float defaultHeight = 2f;
-    public float crouchHeight = 1f;
-    public float crouchSpeed = 3f;
     [SerializeField] private float rotationspeed = 500f;
     [SerializeField] Camera _camera;
     [Tooltip("How fast a knockback fades out (m/s lost per second).")]
@@ -45,15 +41,10 @@ public class PlayerMovement : MonoBehaviour
     private CharacterController _characterController;
     private Health _health;
     private PlayerBuffs _buffs; // crystal buffs (movement speed), added on first use
-    private HeadLauncher _headLauncher; // optional: while it aims, the body faces the camera
+    private HeadLauncher _headLauncher; // optional: while it aims, the body faces the camera; also tells whether the head is attached
     private PlayerCombat _playerCombat; // optional: during an attack, the body faces the camera
 
     private bool _canMove = true;
-    private bool _sprintToggled; // gamepad toggle state
-    private bool _crouchToggled; // gamepad toggle state
-
-    /// <summary>True if Sprint/Crouch toggle on a gamepad (for the controls overlay).</summary>
-    public bool GamepadTogglesSprintCrouch => gamepadToggleSprintCrouch;
 
     void Awake()
     {
@@ -98,7 +89,6 @@ public class PlayerMovement : MonoBehaviour
         bool blockHeld = _health != null && !isDead && GameInput.Block.IsPressed();
 
         if (!isDead) ApplyRotation(worldDirection, isMoving, blockHeld);
-        UpdateGamepadToggles(isMoving);
         CheckInput(worldDirection,blockHeld);
         
         // Apply movement after all calculations
@@ -110,16 +100,11 @@ public class PlayerMovement : MonoBehaviour
 private void CheckInput(Vector3 input, bool blockHeld)
     {
 
-        // Keyboard keys are held; with the gamepad toggles on, gamepad presses only flip the toggles.
-        bool isRunning = IsHeld(GameInput.Sprint) || _sprintToggled;
-        // A dead player can't move, crouch or jump; gravity below still applies.
+        // A dead player can't move or jump; gravity below still applies.
         bool canMove = _canMove && !(_health != null && _health.IsDead);
-        bool isCrouching = (IsHeld(GameInput.Crouch) || _crouchToggled) && canMove;
 
-        // The speed fields are never overwritten, so Inspector values (also changed in Play mode) always apply.
-        float speed = !canMove ? 0f
-            : isCrouching ? crouchSpeed
-            : (isRunning ? runSpeed : walkSpeed) * SpeedBuffMultiplier();
+        // moveSpeed is never overwritten, so the Inspector value (also changed in Play mode) always applies.
+        float speed = canMove ? moveSpeed * SpeedBuffMultiplier() : 0f;
 
         float y = _moveDirection.y;
         _moveDirection = input * speed;
@@ -150,8 +135,6 @@ private void CheckInput(Vector3 input, bool blockHeld)
             _moveDirection.y -= gravity * Time.deltaTime;
         }
 
-        _characterController.height = isCrouching ? crouchHeight : defaultHeight;
-
         if (!_health) return;
         if (blockHeld)
         {
@@ -168,41 +151,6 @@ private void CheckInput(Vector3 input, bool blockHeld)
     {
         Vector2 move = GameInput.Move.ReadValue<Vector2>();
         return Vector3.ClampMagnitude(new Vector3(move.x, 0f, move.y), 1f);
-    }
-
-    /// <summary>
-    /// Held in the classic sense: true while the button is down, except for gamepad presses
-    /// when the gamepad toggles are on (those only flip the toggle).
-    /// </summary>
-    private bool IsHeld(UnityEngine.InputSystem.InputAction action)
-    {
-        return action.IsPressed() && !(gamepadToggleSprintCrouch && GameInput.IsFromGamepad(action));
-    }
-
-    private void UpdateGamepadToggles(bool isMoving)
-    {
-        // Toggles belong to the gamepad: switching to keyboard/mouse (or the setting being off) clears them.
-        if (!gamepadToggleSprintCrouch || GameInput.CurrentScheme != InputScheme.Gamepad)
-        {
-            _sprintToggled = false;
-            _crouchToggled = false;
-            return;
-        }
-
-        if (GameInput.Sprint.WasPressedThisFrame() && GameInput.IsFromGamepad(GameInput.Sprint))
-        {
-            _sprintToggled = !_sprintToggled;
-        }
-        if (GameInput.Crouch.WasPressedThisFrame() && GameInput.IsFromGamepad(GameInput.Crouch))
-        {
-            _crouchToggled = !_crouchToggled;
-        }
-
-        // Like Valheim: sprint ends when the stick goes back to the centre.
-        if (!isMoving)
-        {
-            _sprintToggled = false;
-        }
     }
 
     /// <summary>
@@ -223,7 +171,9 @@ private void CheckInput(Vector3 input, bool blockHeld)
         // needs the body to face where the camera aims.
         bool isAiming = _headLauncher != null && _headLauncher.IsAiming;
 
-        if (isAiming || blockHeld || IsInAttackFacing())
+        // With the head detached the camera follows the head, so facing it makes no sense: skip to
+        // the normal rotation below (walk direction when moving, no turn when standing).
+        if (!HeadIsDetached() && (isAiming || blockHeld || IsInAttackFacing()))
         {
             float speed = combatTurnSpeed;
 
@@ -285,10 +235,19 @@ private void CheckInput(Vector3 input, bool blockHeld)
     /// Called by PlayerCombat right before the hit check reads the attack point. Snaps any
     /// angle the deadline turn hasn't covered yet (normally none), so the swing always goes
     /// where the camera looks, whatever order Update and the delayed hit check run in.
+    /// Not while the head is detached: then the swing goes where the body faces.
     /// </summary>
     private void FaceCameraNow()
     {
+        if (HeadIsDetached()) return;
         TurnTowardCamera(360f);
+    }
+
+    /// <summary>True while the head is thrown or knocked off. False if there is no head set up.</summary>
+    private bool HeadIsDetached()
+    {
+        HeadController head = _headLauncher != null ? _headLauncher.HeadController : null;
+        return head != null && !head.IsAttached;
     }
 
     /// <summary>Pushes the player horizontally. force is a velocity (m/s) that fades out.</summary>
@@ -306,13 +265,9 @@ private void CheckInput(Vector3 input, bool blockHeld)
     {
         _moveDirection = Vector3.zero;
         _knockback = Vector3.zero;
-
-        // A fresh life starts walking upright, not still sprinting or crouching from before.
-        _sprintToggled = false;
-        _crouchToggled = false;
     }
 
-    // Movement Speed crystal: multiplies walk and run speed while active (not crouching).
+    // Movement Speed crystal: multiplies moveSpeed while active.
     private float SpeedBuffMultiplier()
     {
         if (_buffs == null)

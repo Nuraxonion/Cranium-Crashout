@@ -23,25 +23,29 @@ MonoBehaviour:
   sightRange: 12
   sightAngle: 110
   eyeHeight: 1.6
+  sightAimBelowTop: 0.3
   proximityRadius: 2.5
   sightBlockers:
     serializedVersion: 2
-    m_Bits: 129
+    m_Bits: 1
   reactionDelay: 0.3
   alertIndicatorDuration: 1
   groupAlertRadius: 5
   leashRadius: 25
   lostSightTimeout: 10
-  attackRange: 2
-  attackDamage: 15
-  attackHitRadius: 1
+  searchStartDelay: 0.3
+  searchSpeed: 3.5
+  searchTurnSpeed: 120
+  attackRange: 3
+  attackDamage: 25
+  attackHitRadius: 2
   targetLayers:
     serializedVersion: 2
     m_Bits: 1
   windupDuration: 0.6
   windupTurnSpeed: 90
-  recoveryMin: 1.2
-  recoveryMax: 2
+  recoveryMin: 0.5
+  recoveryMax: 1.5
   backstepDistance: 1.5
   circleDistanceMin: 4
   circleDistanceMax: 5
@@ -50,7 +54,7 @@ MonoBehaviour:
   staggerFactor: 0.5
   staggerDrainPercent: 0.2
   staggerDuration: 1.5
-  knockbackStrength: 6
+  knockbackStrength: 4.5
   knockbackDecay: 24
   hitFlashDuration: 0.12
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}

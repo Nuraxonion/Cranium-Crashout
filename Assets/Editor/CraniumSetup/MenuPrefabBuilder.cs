@@ -1362,14 +1362,16 @@ public static class MenuPrefabBuilder
         SliderRow mouse = CreateSliderRow(page, "MouseSensitivity", "Mouse sensitivity");
         SliderRow stick = CreateSliderRow(page, "StickSensitivity", "Controller sensitivity");
         OptionRow invert = CreateOptionRow(page, "InvertY", "Invert camera Y");
+        OptionRow headLook = CreateOptionRow(page, "HeadCameraLooksAtBody", "Head camera looks at body");
         Button showLayout = CreateActionRow(page, "ShowLayout", "Controls layout", "Show");
-        BindingListView list = CreateBindingList(page, 4);
+        BindingListView list = CreateBindingList(page, 5); // 5 rows above it: 2 sliders, 2 options, Controls layout
 
         var tab = page.gameObject.AddComponent<ControlsSettingsTab>();
         SetupTab(tab, SettingsCategory.Controls, "Controls", mouse.GetComponent<Selectable>(), showLayout);
         SetRef(tab, "mouseSensitivity", mouse);
         SetRef(tab, "stickSensitivity", stick);
         SetRef(tab, "invertY", invert);
+        SetRef(tab, "headCameraLooksAtBody", headLook);
         SetRef(tab, "showLayoutButton", showLayout);
         SetRef(tab, "bindingList", list);
         return tab;

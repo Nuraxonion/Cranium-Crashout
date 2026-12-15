@@ -29,8 +29,6 @@ public class ControlsOverlay : MonoBehaviour
     [SerializeField] private bool visibleOnStart = true;
     [Tooltip("Draw order against other overlay canvases. Higher = on top.")]
     [SerializeField] private int sortingOrder = 20;
-    [Tooltip("Used to show '(toggle)' for Sprint/Crouch on a gamepad. Empty = the PlayerMovement on the object tagged \"Player\".")]
-    [SerializeField] private PlayerMovement playerMovement;
 
     static readonly Vector2 ReferenceResolution = new Vector2(1920f, 1080f);
     const string Separator = "     ";
@@ -64,14 +62,6 @@ public class ControlsOverlay : MonoBehaviour
 
     private void Start()
     {
-        if (playerMovement == null)
-        {
-            GameObject player = GameObject.FindWithTag("Player");
-            if (player != null)
-            {
-                playerMovement = player.GetComponentInParent<PlayerMovement>();
-            }
-        }
         Refresh();
     }
 
@@ -136,8 +126,6 @@ public class ControlsOverlay : MonoBehaviour
         }
 
         string group = GameInput.CurrentGroup;
-        bool gamepad = GameInput.CurrentScheme == InputScheme.Gamepad;
-        bool toggles = gamepad && (playerMovement == null || playerMovement.GamepadTogglesSprintCrouch);
         string key = "#" + ColorUtility.ToHtmlStringRGBA(keyColor);
 
         var lines = new List<List<string>>
@@ -147,14 +135,13 @@ public class ControlsOverlay : MonoBehaviour
                 Entry("Move", Label(GameInput.Move, group), key),
                 Entry("Look", Label(GameInput.Look, group), key),
                 Entry("Jump", Label(GameInput.Jump, group), key),
-                Entry(toggles ? "Sprint (toggle)" : "Sprint", Label(GameInput.Sprint, group), key),
-                Entry(toggles ? "Crouch (toggle)" : "Crouch", Label(GameInput.Crouch, group), key),
             },
             new List<string>
             {
                 Entry("Attack", Label(GameInput.Attack, group), key),
                 Entry("Block", Label(GameInput.Block, group), key, hold: true),
                 ThrowEntry(group, key),
+                ThrowStrengthEntry(group, key),
                 Entry("Respawn head", Label(GameInput.RespawnHead, group), key),
                 Entry("Use item", Label(GameInput.UseItem, group), key),
             },
@@ -196,6 +183,18 @@ public class ControlsOverlay : MonoBehaviour
             return null;
         }
         return $"Aim + throw head: hold <color={keyColorHex}><b>{aim}</b></color> + <color={keyColorHex}><b>{fire}</b></color>";
+    }
+
+    /// <summary>"Throw strength (aiming): Scroll Up / Scroll Down" as one entry.</summary>
+    private static string ThrowStrengthEntry(string group, string keyColorHex)
+    {
+        string stronger = Label(GameInput.ThrowStronger, group);
+        string weaker = Label(GameInput.ThrowWeaker, group);
+        if (stronger.Length == 0 || weaker.Length == 0)
+        {
+            return null;
+        }
+        return $"Throw strength (aiming): <color={keyColorHex}><b>{stronger}</b></color> / <color={keyColorHex}><b>{weaker}</b></color>";
     }
 
     /// <summary>"Name: KEY" (or "Name: hold KEY"), or null if the action has no binding for this device.</summary>

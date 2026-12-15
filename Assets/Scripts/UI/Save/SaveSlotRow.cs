@@ -80,7 +80,7 @@ public class SaveSlotRow : MonoBehaviour, ISelectHandler
         Button.interactable = !IsEmpty;
     }
 
-    /// <summary>"Level 1   ·   0:12:34   ·   09.12.2026 14:02".</summary>
+    /// <summary>"Level2   ·   0:12:34   ·   09.12.2026 14:02".</summary>
     public static string Details(SaveData data)
     {
         return SceneNames.DisplayName(data.scene) + "   ·   " + SaveData.FormatPlaytime(data.playtimeSeconds) +
