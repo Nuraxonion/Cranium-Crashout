@@ -258,6 +258,15 @@ private void CheckInput(Vector3 input, bool blockHeld)
         _knockback += force;
     }
 
+    /// <summary>
+    /// A short upward bump (m/s), e.g. from spikes; gravity brings the player back down. Not a jump:
+    /// works even while jumping is switched off (GameFeatures.JumpEnabled). Never slows a faster rise.
+    /// </summary>
+    public void Bump(float upwardSpeed)
+    {
+        _moveDirection.y = Mathf.Max(_moveDirection.y, upwardSpeed);
+    }
+
     private bool canJump()
     {
         return Time.time - lastGroundedTime <= coyoteTime;
