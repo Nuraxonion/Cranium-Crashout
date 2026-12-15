@@ -47,11 +47,29 @@ public class PlayerCombat : MonoBehaviour
     {
         headLauncher = GetComponent<HeadLauncher>();
         health = GetComponent<Health>();
+        if (health != null)
+        {
+            health.OnBlocked += HandleBlocked;
+        }
 
         if (attackPoint == null)
         {
             Debug.LogWarning("PlayerCombat on " + name + ": Attack Point is not assigned, attacks are disabled.", this);
         }
+    }
+
+    void OnDestroy()
+    {
+        if (health != null)
+        {
+            health.OnBlocked -= HandleBlocked;
+        }
+    }
+
+    // Health raises OnBlocked only for a hit stopped by the front-cone block.
+    void HandleBlocked(DamageInfo info)
+    {
+        GameSfx.Play(SfxId.Block, transform.position);
     }
 
     void Update()
@@ -120,6 +138,7 @@ public class PlayerCombat : MonoBehaviour
         }
         lastAttackTime = Time.time;
         AttackStartTime = Time.time;
+        GameSfx.Play(SfxId.Attack, transform.position);
 
         // the Animator needs triggers Attack1, Attack2, Attack3
         if (animator != null)

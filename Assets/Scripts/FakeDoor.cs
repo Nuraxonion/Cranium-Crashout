@@ -73,6 +73,7 @@ public class FakeDoor : MonoBehaviour
     private void Bite()
     {
         nextBiteTime = Time.time + cooldown;
+        GameSfx.Play(SfxId.Door, DoorCenter());
 
         if (hinge != null)
         {

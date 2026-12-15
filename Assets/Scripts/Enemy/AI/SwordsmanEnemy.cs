@@ -86,6 +86,7 @@ public class SwordsmanEnemy : EnemyBase
     private void Swing()
     {
         SetTelegraph(false);
+        GameSfx.Play(SfxId.EnemySwing, transform.position);
         DealSwingDamage();
         ReleaseAttackSlot();
         StartRecovery();

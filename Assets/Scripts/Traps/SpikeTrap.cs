@@ -178,6 +178,8 @@ public class SpikeTrap : MonoBehaviour
         IsBusy = true;
         retracting = false;
         hitThisPop.Clear();
+        // One sound per row: the library's Min Interval drops the other traps popping in the same moment.
+        GameSfx.Play(SfxId.Spikes, transform.position);
 
         yield return MoveSpikes(0f, 1f, popUpTime);
 

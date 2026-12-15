@@ -48,6 +48,9 @@ public class AudioSettingsApplier : MonoBehaviour
     /// <summary>True between SetPaused(true) and SetPaused(false).</summary>
     public bool IsPaused { get; private set; }
 
+    /// <summary>The mixer's SFX group, for AudioSources created in code (see GameSfx).</summary>
+    public AudioMixerGroup SfxGroup => sfxGroup;
+
     /// <summary>Slider value 0–1 to decibels. 0 (or less) = -80 dB (silent).</summary>
     public static float LinearToDecibels(float value)
     {

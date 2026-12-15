@@ -59,6 +59,7 @@ public class Door : MonoBehaviour
         {
             StartCoroutine(MoveDoor(isOpen ? closedRotation : closedRotation * Quaternion.Euler(0f, SwingAngle(), 0f)));
             isOpen = !isOpen;
+            GameSfx.Play(SfxId.Door, hinge.position); // opening and closing
         }
     }
 
