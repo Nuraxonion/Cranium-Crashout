@@ -12,6 +12,13 @@ public class SwordsmanEnemy : EnemyBase
     [Tooltip("The swing's hit check is centred here. Usually a child about 1 m in front.")]
     [SerializeField] private Transform attackPoint;
 
+    /// <summary>A wind-up started; the value is the seconds until the swing deals damage. Used by EnemyAnimator.</summary>
+    public event System.Action<float> WindupStarted;
+    /// <summary>The swing dealt its damage (end of the wind-up).</summary>
+    public event System.Action Swung;
+    /// <summary>A running wind-up was cancelled (stagger, stun, lost sight, leash, death).</summary>
+    public event System.Action WindupCancelled;
+
     private Phase phase;
     private float phaseEndTime;
     private int circleDirection = 1;
@@ -36,6 +43,10 @@ public class SwordsmanEnemy : EnemyBase
     protected override void OnCombatInterrupted()
     {
         // Cancels a running wind-up. The base class releases the slot and the telegraph.
+        if (phase == Phase.WindUp)
+        {
+            WindupCancelled?.Invoke();
+        }
         phase = Phase.Approach;
     }
 
@@ -67,6 +78,7 @@ public class SwordsmanEnemy : EnemyBase
             SetTelegraph(true);
             phase = Phase.WindUp;
             phaseEndTime = Time.time + Data.windupDuration;
+            WindupStarted?.Invoke(Data.windupDuration);
             return;
         }
 
@@ -88,6 +100,7 @@ public class SwordsmanEnemy : EnemyBase
         SetTelegraph(false);
         GameSfx.Play(SfxId.EnemySwing, transform.position);
         DealSwingDamage();
+        Swung?.Invoke();
         ReleaseAttackSlot();
         StartRecovery();
     }
