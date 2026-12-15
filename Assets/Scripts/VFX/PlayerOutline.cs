@@ -68,6 +68,7 @@ public class PlayerOutline : MonoBehaviour
     {
         public GameObject Mask;
         public GameObject Outline;
+        public bool Skinned;
         private bool visible = true;
 
         public bool Lost => Mask == null || Outline == null;
@@ -90,6 +91,7 @@ public class PlayerOutline : MonoBehaviour
     private HeadController head;
     private OutlinedMesh bodyOutline;
     private OutlinedMesh headOutline;
+    private Transform bodySource;
     private float nextFindTime;
     private bool warnedMissingShader;
     private bool warnedMissingBody;
@@ -125,7 +127,11 @@ public class PlayerOutline : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (player == null || (bodyOutline != null && bodyOutline.Lost))
+        // The animated body is added at runtime: if the outline was made from the static body first,
+        // make it again from the animated one.
+        bool rigAppeared = player != null && bodyOutline != null && !bodyOutline.Skinned
+            && Time.frameCount % 15 == 0 && bodySource != null && FindSkinned(bodySource) != null;
+        if (player == null || (bodyOutline != null && bodyOutline.Lost) || rigAppeared)
         {
             Clear();
             if (Time.unscaledTime < nextFindTime)
@@ -154,6 +160,7 @@ public class PlayerOutline : MonoBehaviour
         }
 
         Transform body = playerObject.transform.Find(bodyName);
+        bodySource = body;
         bodyOutline = body != null ? CreateOutline(body) : null;
         if (bodyOutline == null)
         {
@@ -180,12 +187,27 @@ public class PlayerOutline : MonoBehaviour
         return true;
     }
 
-    /// <summary>Adds the mask and outline copies of the source's mesh as its children.</summary>
+    /// <summary>
+    /// Adds the mask and outline copies of the source's mesh as its children. An animated body (an enabled
+    /// SkinnedMeshRenderer below the source, e.g. the PlayerBodyRig) wins over a static MeshFilter: its copies
+    /// share its bones, so they move with the animation.
+    /// </summary>
     private OutlinedMesh CreateOutline(Transform source)
     {
+        SkinnedMeshRenderer skinned = FindSkinned(source);
+        if (skinned != null)
+        {
+            return new OutlinedMesh
+            {
+                Mask = CreateSkinnedCopy(skinned, MaskObjectName, maskMaterial),
+                Outline = CreateSkinnedCopy(skinned, OutlineObjectName, outlineMaterial),
+                Skinned = true,
+            };
+        }
+
         MeshFilter filter = source.GetComponent<MeshFilter>();
         MeshRenderer sourceRenderer = source.GetComponent<MeshRenderer>();
-        if (filter == null || filter.sharedMesh == null || sourceRenderer == null)
+        if (filter == null || filter.sharedMesh == null || sourceRenderer == null || !sourceRenderer.enabled)
         {
             return null;
         }
@@ -203,14 +225,50 @@ public class PlayerOutline : MonoBehaviour
         copy.layer = source.gameObject.layer;
         copy.transform.SetParent(source, worldPositionStays: false);
         copy.AddComponent<MeshFilter>().sharedMesh = mesh;
+        ApplyCopySettings(copy.AddComponent<MeshRenderer>(), mesh, material);
+        return copy;
+    }
 
+    // Same mesh, same bones: the copy is skinned exactly like the body, without baking the mesh.
+    private static GameObject CreateSkinnedCopy(SkinnedMeshRenderer source, string objectName, Material material)
+    {
+        var copy = new GameObject(objectName);
+        copy.layer = source.gameObject.layer;
+        copy.transform.SetParent(source.transform, worldPositionStays: false);
+
+        SkinnedMeshRenderer renderer = copy.AddComponent<SkinnedMeshRenderer>();
+        renderer.sharedMesh = source.sharedMesh;
+        renderer.rootBone = source.rootBone;
+        renderer.bones = source.bones;
+        renderer.localBounds = source.localBounds;
+        renderer.updateWhenOffscreen = source.updateWhenOffscreen;
+        renderer.quality = source.quality;
+        ApplyCopySettings(renderer, source.sharedMesh, material);
+        return copy;
+    }
+
+    // The first enabled skinned renderer below the source that isn't one of our own copies.
+    private static SkinnedMeshRenderer FindSkinned(Transform source)
+    {
+        foreach (SkinnedMeshRenderer skinned in source.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            if (skinned.enabled && skinned.sharedMesh != null
+                && skinned.name != MaskObjectName && skinned.name != OutlineObjectName)
+            {
+                return skinned;
+            }
+        }
+        return null;
+    }
+
+    private static void ApplyCopySettings(Renderer renderer, Mesh mesh, Material material)
+    {
         var materials = new Material[Mathf.Max(1, mesh.subMeshCount)];
         for (int i = 0; i < materials.Length; i++)
         {
             materials[i] = material;
         }
 
-        MeshRenderer renderer = copy.AddComponent<MeshRenderer>();
         renderer.sharedMaterials = materials;
         renderer.shadowCastingMode = ShadowCastingMode.Off;
         renderer.receiveShadows = false;
@@ -218,7 +276,6 @@ public class PlayerOutline : MonoBehaviour
         renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
         renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         renderer.allowOcclusionWhenDynamic = false;
-        return copy;
     }
 
     /// <summary>Removes the copies (if their objects still exist) and forgets the player.</summary>
@@ -228,6 +285,7 @@ public class PlayerOutline : MonoBehaviour
         DestroyCopies(headOutline);
         bodyOutline = null;
         headOutline = null;
+        bodySource = null;
         player = null;
         head = null;
     }

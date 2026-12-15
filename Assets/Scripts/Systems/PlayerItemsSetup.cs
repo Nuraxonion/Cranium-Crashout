@@ -11,12 +11,14 @@ using UnityEngine.SceneManagement;
 /// - ConsumableManager on Body, with an "Item hold point" child
 /// - a "ConsumablePickupTrigger" child on Body (trigger capsule + ConsumablePickup)
 /// - HeadKnockoff on the player root (head comes off after a lot of damage in a short time), with the values below
+/// - the animated body (Resources/PlayerBodyRig.prefab) under Body; the old static body mesh is hidden, not deleted
 /// </summary>
 public class PlayerItemsSetup : MonoBehaviour
 {
     private const float FindInterval = 0.5f;
     private const string HoldPointName = "Item hold point";
     private const string TriggerName = "ConsumablePickupTrigger";
+    private const string BodyRigResource = "PlayerBodyRig"; // Assets/Resources/PlayerBodyRig.prefab
 
     [Tooltip("Tag of the player root.")]
     [SerializeField] private string playerTag = "Player";
@@ -39,8 +41,13 @@ public class PlayerItemsSetup : MonoBehaviour
     [Tooltip("Values for the head knock-off. Applied live, also while playing.")]
     [SerializeField] private HeadKnockoffSettings headKnockoff = new HeadKnockoffSettings();
 
+    [Header("Animated body")]
+    [Tooltip("Put the animated body (Assets/Resources/PlayerBodyRig.prefab) under Body and hide the old static body mesh. Its alignment is set on that prefab, once for all levels.")]
+    [SerializeField] private bool addAnimatedBody = true;
+
     private GameObject setUpPlayer;
     private float nextFindTime;
+    private bool warnedMissingRig;
 
     private void OnEnable()
     {
@@ -129,6 +136,46 @@ public class PlayerItemsSetup : MonoBehaviour
             capsule.height = triggerHeight;
             capsule.direction = 1;
             capsule.center = Vector3.zero;
+        }
+
+        // Last, so the rig's PlayerAnimator finds the ConsumableManager added above.
+        if (addAnimatedBody && body != player.transform)
+        {
+            AttachBodyRig(body);
+        }
+    }
+
+    private void AttachBodyRig(Transform body)
+    {
+        if (body.GetComponentInChildren<PlayerAnimator>(true) != null)
+        {
+            return; // already there (this scene, or a scene that has its own)
+        }
+
+        GameObject prefab = Resources.Load<GameObject>(BodyRigResource);
+        if (prefab == null)
+        {
+            if (!warnedMissingRig)
+            {
+                warnedMissingRig = true;
+                Debug.LogWarning("PlayerItemsSetup: no Resources/" + BodyRigResource + ".prefab. Run Tools > Cranium Crashout > Setup Player Animation. The player keeps the static body.");
+            }
+            return;
+        }
+
+        // Keeps the prefab's local position, rotation and scale: the alignment for every level.
+        GameObject rig = Instantiate(prefab, body, false);
+        rig.name = prefab.name;
+
+        MeshRenderer oldBody = body.GetComponent<MeshRenderer>();
+        if (oldBody != null)
+        {
+            PlayerAnimator driver = rig.GetComponent<PlayerAnimator>();
+            if (driver != null)
+            {
+                driver.UseBodyMaterial(oldBody);
+            }
+            oldBody.enabled = false; // hidden, not deleted: the scene stays as it is
         }
     }
 
