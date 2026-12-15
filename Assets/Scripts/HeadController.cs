@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -32,6 +33,13 @@ public class HeadController : MonoBehaviour
     [Tooltip("Seconds after a throw during which the head refuses to be picked up.")]
     [SerializeField] private float pickupCooldown = 0.5f;
 
+    [Header("Hit (thrown head)")]
+    [Tooltip("Damage a thrown head deals to an enemy it hits in flight, once per throw per enemy. Multiplied by the Strength crystal. A knocked-off head deals none.")]
+    [SerializeField, Min(0f)] private float hitDamage = 5f;
+
+    [Tooltip("A thrown head only stuns and damages an enemy if it hits it in flight (before touching the ground) at least this fast (m/s).")]
+    [SerializeField, Min(0f)] private float minHitSpeed = 2f;
+
     [Header("Landing")]
     [Tooltip("A detached head counts as landed on its first contact with ground: a surface whose normal points up at least this much (0..1, 0.5 = up to 60 degree slopes). Used by the head camera option.")]
     [SerializeField, Range(0f, 1f)] private float groundNormalMinY = 0.5f;
@@ -51,6 +59,7 @@ public class HeadController : MonoBehaviour
     private Vector3 attachedLocalScale;
     private float detachTime;
     private float slowSince = -1f; // when the detached head became slow, -1 = not slow
+    private readonly HashSet<EnemyBase> hitThisThrow = new HashSet<EnemyBase>(); // each enemy is hit once per throw
     
 
     /// <summary>True while the head is riding on the body.</summary>
@@ -61,6 +70,9 @@ public class HeadController : MonoBehaviour
     /// False while attached and during the flight. The same for a thrown and a knocked-off head.
     /// </summary>
     public bool HasLanded { get; private set; }
+
+    /// <summary>True if the current detach was a throw by the player (Launch), false if it was knocked off (Detach).</summary>
+    public bool WasThrown { get; private set; }
 
     /// <summary>True once a detached head has sat out its pickup cooldown.</summary>
     public bool CanBePickedUp => !IsAttached && Time.time - detachTime >= pickupCooldown;
@@ -149,7 +161,7 @@ public class HeadController : MonoBehaviour
     /// </summary>
     public void Detach(Vector3 force)
     {
-        Launch(ComputeLaunchVelocity(force));
+        LaunchHead(ComputeLaunchVelocity(force), thrown: false);
     }
 
     /// <summary>
@@ -157,6 +169,12 @@ public class HeadController : MonoBehaviour
     /// The throw uses this with the velocity its trajectory prediction was made from.
     /// </summary>
     public void Launch(Vector3 velocity)
+    {
+        LaunchHead(velocity, thrown: true);
+    }
+
+    // Shared by the throw (thrown = true) and a knock-off (thrown = false).
+    private void LaunchHead(Vector3 velocity, bool thrown)
     {
         if (!IsAttached)
         {
@@ -200,6 +218,8 @@ public class HeadController : MonoBehaviour
 
         HasLanded = false;
         slowSince = -1f;
+        WasThrown = thrown;
+        hitThisThrow.Clear();
         IsAttached = false;
         OnDetached?.Invoke();
     }
@@ -322,18 +342,70 @@ public class HeadController : MonoBehaviour
    
     void OnCollisionEnter(Collision collision)
     {
-        if (!IsAttached && !HasLanded && TouchesGround(collision))
+        if (IsAttached)
+        {
+            return;
+        }
+
+        // The enemy is checked before the landing, so the hit still counts as "in flight". Bouncing
+        // off an enemy (even its top) isn't a landing.
+        EnemyBase enemy = collision.collider.GetComponentInParent<EnemyBase>();
+        if (enemy != null)
+        {
+            HitEnemy(enemy, collision);
+            return;
+        }
+
+        if (!HasLanded && TouchesGround(collision))
         {
             HasLanded = true;
         }
+    }
 
-        if (collision.gameObject.TryGetComponent<EnemyBase>(out EnemyBase enemy)) // check for enemy
+    // Thrown head: in flight and fast enough -> stun, then damage, once per enemy per throw.
+    // Knocked-off head: only the stun, as before (any collision while still moving).
+    private void HitEnemy(EnemyBase enemy, Collision collision)
+    {
+        if (!WasThrown)
         {
-            if (body.linearVelocity.sqrMagnitude > 0.01f)     // still moving
+            if (body.linearVelocity.sqrMagnitude > 0.01f) // still moving
             {
                 enemy.Stun();
             }
+            return;
         }
+
+        // relativeVelocity is the impact speed; the head's own velocity is already slowed by the contact here.
+        if (HasLanded || collision.relativeVelocity.magnitude < minHitSpeed || !hitThisThrow.Add(enemy))
+        {
+            return;
+        }
+
+        // Stun first: an enemy that is already Stunned doesn't also stagger from the damage.
+        enemy.Stun();
+
+        Health health = enemy.GetComponent<Health>();
+        if (health == null || health.IsDead || hitDamage <= 0f)
+        {
+            return;
+        }
+
+        // The normal damage path: hit flash, knockback, hit VFX, death and weapon drop as for the sword.
+        GameObject player = bodyController != null ? bodyController.gameObject : null;
+        health.TakeDamage(new DamageInfo
+        {
+            amount = hitDamage * StrengthMultiplier(player),
+            sourcePosition = transform.position,
+            attacker = player,
+            unblockable = false,
+        });
+    }
+
+    // Strength crystal on the player (PlayerBuffs is added on the first crystal use).
+    private static float StrengthMultiplier(GameObject player)
+    {
+        PlayerBuffs buffs = player != null ? player.GetComponent<PlayerBuffs>() : null;
+        return buffs != null ? buffs.Multiplier(BuffType.Damage) : 1f;
     }
     // True if any contact point of this collision is on a surface facing up (floor, slope, top of a crate).
     private bool TouchesGround(Collision collision)
