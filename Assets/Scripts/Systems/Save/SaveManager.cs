@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -16,6 +17,9 @@ using UnityEngine.SceneManagement;
 /// - Autosaves when the player reaches a new checkpoint (<see cref="RespawnManager.CheckpointReached"/>)
 ///   and right after a new game starts.
 /// - Playtime is counted here (<see cref="PlaytimeTracker"/>).
+/// - A level can end in a memory cutscene (<see cref="PlayMemory"/>, <see cref="FinishMemory"/>): the cutscene
+///   plays, then the game goes on to the next level (or the main menu) as if the level had just finished.
+/// - On startup, saves in retired levels (<see cref="SceneNames.IsRetired"/>) are deleted.
 /// </summary>
 public class SaveManager : MonoBehaviour
 {
@@ -28,7 +32,7 @@ public class SaveManager : MonoBehaviour
     public static event Action SlotsChanged;
 
     [Header("Testing")]
-    [Tooltip("Editor and development builds only: also allow saving in the test level (it has a checkpoint; Level 1 has none yet).")]
+    [Tooltip("Editor and development builds only: also allow saving in the test level.")]
     [SerializeField] private bool allowTestLevelSaves;
 
     private readonly PlaytimeTracker playtime = new PlaytimeTracker();
@@ -41,6 +45,10 @@ public class SaveManager : MonoBehaviour
     private string pendingScene;
     private string pendingCheckpointId;
     private string pendingSaveReason; // null = don't save on arrival
+
+    // A memory cutscene is playing: the level it ended, and the items carried on to the next level.
+    private string memoryFromLevel;
+    private ItemProgress.State memoryItems;
 
     /// <summary>1..20, or 0 if no slot is in use (e.g. Play pressed directly in a level).</summary>
     public int CurrentSlot { get; private set; }
@@ -77,6 +85,7 @@ public class SaveManager : MonoBehaviour
         }
         Instance = this;
         SceneManager.sceneLoaded += OnSceneLoaded;
+        DeleteRetiredSaves();
     }
 
     private void Start()
@@ -215,6 +224,86 @@ public class SaveManager : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// The current level ends in a memory cutscene (<see cref="LevelExit"/> with a Memory Scene). Loads the
+    /// cutscene; <see cref="FinishMemory"/> then continues like <see cref="FinishLevel"/>: the next level
+    /// (saved at its start, items carried over) or, after the last level, the main menu. After the last level
+    /// the game is saved here, before the cutscene, since the cutscene itself can't be saved.
+    /// </summary>
+    public bool PlayMemory(string memoryScene)
+    {
+        if (!CanLoad)
+        {
+            return false;
+        }
+        if (!Application.CanStreamedLevelBeLoaded(memoryScene))
+        {
+            Debug.LogError($"SaveManager: memory scene '{memoryScene}' isn't in Build Settings; the level ends without it.");
+            return FinishLevel();
+        }
+
+        string current = SceneLoader.ActiveSceneName;
+        bool saving = HasCurrentSlot && IsSaveableScene(current);
+        if (saving && SceneNames.NextLevel(current) == null)
+        {
+            Save("level finished");
+        }
+        autosaveRequested = false;
+
+        Debug.Log($"SaveManager: '{current}' finished, playing the memory '{memoryScene}'.");
+        memoryFromLevel = current;
+        memoryItems = ItemProgress.Instance != null ? ItemProgress.Instance.Capture() : null;
+        SceneLoader.Instance.Load(memoryScene);
+        return true;
+    }
+
+    /// <summary>The memory cutscene is over (or skipped): on to the level after the one that ended, or the main menu.</summary>
+    public bool FinishMemory()
+    {
+        if (!CanLoad)
+        {
+            return false;
+        }
+        string from = memoryFromLevel;
+        ItemProgress.State items = memoryItems;
+        memoryFromLevel = null;
+        memoryItems = null;
+
+        string next = from != null ? SceneNames.NextLevel(from) : null;
+        if (next != null)
+        {
+            Debug.Log($"SaveManager: memory over, continuing with '{next}'.");
+            BeginLoad(next, "", HasCurrentSlot ? "level start" : null, items);
+            return true;
+        }
+
+        Debug.Log("SaveManager: memory over; it followed the last level, back to the main menu.");
+        SceneLoader.Instance.Load(SceneNames.MainMenu);
+        return true;
+    }
+
+    // Saves in levels the player can no longer reach would load a scene that isn't in the build: remove them.
+    private static void DeleteRetiredSaves()
+    {
+        var deleted = new List<string>();
+        for (int slot = 1; slot <= SaveFileStore.SlotCount; slot++)
+        {
+            if (!SaveFileStore.TryRead(slot, out SaveData data, out _) || data == null || !SceneNames.IsRetired(data.scene))
+            {
+                continue;
+            }
+            if (SaveFileStore.Delete(slot))
+            {
+                deleted.Add($"slot {slot} ('{data.DisplayTitle}', {data.scene})");
+            }
+        }
+        if (deleted.Count > 0)
+        {
+            Debug.Log($"SaveManager: deleted {deleted.Count} save(s) from removed levels: {string.Join(", ", deleted)}.");
+            SlotsChanged?.Invoke();
+        }
+    }
+
     private bool LoadSlot(int slot, bool keepPlaytime)
     {
         if (!CanLoad)
@@ -265,6 +354,8 @@ public class SaveManager : MonoBehaviour
         {
             // Back in the menu: no game is running any more.
             CurrentSlot = 0;
+            memoryFromLevel = null;
+            memoryItems = null;
             currentName = "";
             playtime.Reset(0d);
         }

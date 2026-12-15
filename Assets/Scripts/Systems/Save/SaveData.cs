@@ -21,7 +21,7 @@ public class SaveData
     public int slot;
     /// <summary>Player-given name; empty = show the save date and time instead.</summary>
     public string name = "";
-    /// <summary>Scene name of the level, e.g. "Level 1".</summary>
+    /// <summary>Scene name of the level, e.g. "Level2".</summary>
     public string scene = "";
     /// <summary>Checkpoint to continue at; empty = the level start.</summary>
     public string checkpointId = "";

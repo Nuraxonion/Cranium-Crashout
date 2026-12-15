@@ -8,11 +8,17 @@ using UnityEngine;
 /// Setup for level designers: an empty GameObject at the exit with a Box Collider
 /// (Is Trigger on, set automatically when the component is added) and this component.
 /// The level order is set in <see cref="SceneNames"/>.
+///
+/// With a Memory Scene, the level ends in that memory cutscene first (<see cref="SaveManager.PlayMemory"/>);
+/// it plays every time and can be skipped by holding a button, then the game goes on as above.
 /// </summary>
 [RequireComponent(typeof(Collider))]
 public class LevelExit : MonoBehaviour
 {
     const string PlayerTag = "Player";
+
+    [Tooltip("Optional: a memory cutscene scene (e.g. \"Memory 1\") that plays before the next level. Empty = straight to the next level. The scene must be in Build Settings.")]
+    [SerializeField] private string memoryScene = "";
 
     private bool used;
 
@@ -47,14 +53,15 @@ public class LevelExit : MonoBehaviour
             return;
         }
 
+        bool withMemory = !string.IsNullOrWhiteSpace(memoryScene);
         if (SaveManager.Instance != null)
         {
-            used = SaveManager.Instance.FinishLevel();
+            used = withMemory ? SaveManager.Instance.PlayMemory(memoryScene.Trim()) : SaveManager.Instance.FinishLevel();
         }
         else if (SceneLoader.Instance != null && !SceneLoader.Instance.IsLoading)
         {
             string next = SceneNames.NextLevel(SceneLoader.ActiveSceneName);
-            SceneLoader.Instance.Load(next ?? SceneNames.MainMenu);
+            SceneLoader.Instance.Load(withMemory ? memoryScene.Trim() : next ?? SceneNames.MainMenu);
             used = true;
         }
     }
