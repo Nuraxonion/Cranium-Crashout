@@ -103,7 +103,8 @@ public class PauseMenu : MonoBehaviour
         {
             return;
         }
-        if (MenuInput.ClosePause.WasPressedThisFrame())
+        // Not while a key is being changed in Settings: Start must not close the menu then.
+        if (MenuInput.ClosePause.WasPressedThisFrame() && !BindingRebinder.BlocksMenuInput)
         {
             Resume();
         }

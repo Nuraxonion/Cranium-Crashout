@@ -32,6 +32,10 @@ public static class MenuPrefabBuilder
     const float RowHeight = 64f;
     const float RowSpacing = 10f;
     const float ContentWidth = 1100f;
+
+    // The Accessibility tab (subtitle options) is hidden until a dialogue/subtitle system reads its values.
+    // Its code and saved keys stay; set this to true and rebuild the menus to bring it back.
+    static readonly bool ShowAccessibilityTab = false; // readonly, not const: avoids an "unreachable code" warning
     const float PagesHeight = 570f;
     const float LabelSize = 34f;
     const float ValueSize = 30f;
@@ -1322,7 +1326,10 @@ public static class MenuPrefabBuilder
         tabs.Add(BuildControlsTab(pages));
         tabs.Add(BuildVideoTab(pages));
         tabs.Add(BuildAudioTab(pages));
-        tabs.Add(BuildAccessibilityTab(pages));
+        if (ShowAccessibilityTab)
+        {
+            tabs.Add(BuildAccessibilityTab(pages));
+        }
 
         var tabButtons = new List<TabButton>();
         foreach (SettingsTab tab in tabs)
