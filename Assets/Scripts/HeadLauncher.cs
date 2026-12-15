@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 /// <summary>
@@ -11,7 +12,7 @@ public class HeadLauncher : MonoBehaviour
     TrajectoryPredictor trajectoryPredictor;
     
     [Header("Throw")]
-    [Tooltip("Fixed throw strength: impulse applied to the head on launch (N·s). " +
+    [Tooltip("Medium throw (the normal one) strength: impulse applied to the head on launch (N·s). " +
              "Launch speed = this / head mass, plus the body's velocity if the head inherits it.")]
     [SerializeField] private float launchForce = 8f;
 
@@ -28,6 +29,28 @@ public class HeadLauncher : MonoBehaviour
     [Tooltip("Aim elevation (degrees) where the Launch Angle bias is gone (90 = straight up). The launch " +
              "elevation always rises with the aim; if the fade is narrower than Launch Angle allows, its start is moved down.")]
     [SerializeField, Range(-90f, 90f)] private float launchAngleFadeEnd = 90f;
+
+    [Header("Throw modes (while aiming: wheel / D-pad up = stronger, down = weaker)")]
+    [Tooltip("Strong throw: impulse on the head (N·s), like Launch Force for Medium. Higher = faster and further.")]
+    [SerializeField] private float strongLaunchForce = 13f;
+
+    [Tooltip("Strong throw: degrees of upward bias, like Launch Angle for Medium. Lower = flatter.")]
+    [SerializeField] private float strongLaunchAngle = 5f;
+
+    [Tooltip("Drop: forward speed along the horizontal look direction (m/s). Controls how far in front of the feet it lands.")]
+    [SerializeField, Min(0f)] private float dropForwardSpeed = 1.5f;
+
+    [Tooltip("Drop: upward speed (m/s). Camera pitch doesn't count for Drop.")]
+    [SerializeField] private float dropUpSpeed = 1f;
+
+    [Tooltip("Arc colour for Drop (alpha is multiplied with the dots' Base Opacity).")]
+    [SerializeField] private Color dropArcColor = new Color(0.55f, 0.85f, 1f, 1f);
+
+    [Tooltip("Arc colour for Medium.")]
+    [SerializeField] private Color mediumArcColor = Color.white;
+
+    [Tooltip("Arc colour for Strong.")]
+    [SerializeField] private Color strongArcColor = new Color(1f, 0.6f, 0.2f, 1f);
 
     [Header("Camera framing: body")]
     [SerializeField] private float bodyDistance = 4.5f;
@@ -113,6 +136,12 @@ public class HeadLauncher : MonoBehaviour
     /// <summary>True while the aim input is held and the head is still attached (aiming a throw).</summary>
     public bool IsAiming { get; private set; }
 
+    /// <summary>The throw mode while aiming. Back to Medium every time aiming starts.</summary>
+    public ThrowMode CurrentThrowMode { get; private set; } = ThrowMode.Medium;
+
+    /// <summary>Raised when the throw mode changes (also when aiming starts and it goes back to Medium).</summary>
+    public event Action<ThrowMode> OnThrowModeChanged;
+
     /// <summary>
     /// Aim input held (F / LB) with the head attached, read straight from the input this frame.
     /// Unlike IsAiming it doesn't depend on whether this script's Update has run yet.
@@ -190,18 +219,21 @@ public class HeadLauncher : MonoBehaviour
                 cameraRig.SetFraming(AimFraming);
             }
 
+            UpdateThrowModeInput();
+
             // Place the head first: the snapshot below reads its actual position.
             UpdateHeldHeadPose();
 
             // One snapshot drives both the dots and the throw, so they can't disagree.
             ProjectileProperties launch = CaptureLaunch();
+            trajectoryPredictor.DotColor = ArcColor(CurrentThrowMode);
             trajectoryPredictor.ShowTrajectory(launch);
 
             if (GameInput.Attack.WasPressedThisFrame())
             {
                 trajectoryPredictor.SetTrajectoryVisible(false);
                 trajectoryPredictor.NotifyThrown(launch, headController.Body);
-                headController.Launch(launch.initialVelocity);
+                LaunchHead(launch.initialVelocity);
                 // IsAiming stays true for the rest of this frame; next frame the head is
                 // detached, so SetAiming(false) ends aiming without touching head or camera.
             }
@@ -230,6 +262,7 @@ public class HeadLauncher : MonoBehaviour
         if (aiming)
         {
             // Head onto the throw socket, camera over the shoulder, arc on.
+            SetThrowMode(ThrowMode.Medium);
             FocusThrow();
             trajectoryPredictor.SetTrajectoryVisible(true);
             return;
@@ -248,7 +281,7 @@ public class HeadLauncher : MonoBehaviour
     /// <summary>Launches the head along the current aim.</summary>
     public void Throw()
     {
-        headController.Launch(CaptureLaunch().initialVelocity);
+        LaunchHead(CaptureLaunch().initialVelocity);
     }
 
     /// <summary>
@@ -262,7 +295,7 @@ public class HeadLauncher : MonoBehaviour
         return new ProjectileProperties
         {
             initialPosition = headController.transform.position,
-            initialVelocity = headController.ComputeLaunchVelocity(ComputeLaunchDirection() * launchForce),
+            initialVelocity = headController.ComputeLaunchVelocity(LaunchImpulse(CurrentThrowMode, headBody.mass)),
             linearDamping = headBody.linearDamping,
             radius = headController.WorldRadius,
             collisionMask = headController.CollisionMask,
@@ -271,10 +304,82 @@ public class HeadLauncher : MonoBehaviour
         };
     }
 
+    /// <summary>Drop: no spin, no damage, stops where it lands. Medium / Strong: the normal throw.</summary>
+    private void LaunchHead(Vector3 velocity)
+    {
+        if (CurrentThrowMode == ThrowMode.Drop)
+        {
+            headController.Drop(velocity);
+        }
+        else
+        {
+            headController.Launch(velocity);
+        }
+    }
+
+    /// <summary>Wheel / D-pad: one step stronger or weaker (Drop - Medium - Strong), no wrap-around.</summary>
+    private void UpdateThrowModeInput()
+    {
+        int step = 0;
+        if (GameInput.ThrowStronger != null && GameInput.ThrowStronger.WasPressedThisFrame())
+        {
+            step++;
+        }
+        if (GameInput.ThrowWeaker != null && GameInput.ThrowWeaker.WasPressedThisFrame())
+        {
+            step--;
+        }
+        if (step != 0)
+        {
+            int mode = Mathf.Clamp((int)CurrentThrowMode + step, (int)ThrowMode.Drop, (int)ThrowMode.Strong);
+            SetThrowMode((ThrowMode)mode);
+        }
+    }
+
+    private void SetThrowMode(ThrowMode mode)
+    {
+        if (mode == CurrentThrowMode)
+        {
+            return;
+        }
+        CurrentThrowMode = mode;
+        OnThrowModeChanged?.Invoke(mode);
+    }
+
+    private Color ArcColor(ThrowMode mode)
+    {
+        switch (mode)
+        {
+            case ThrowMode.Drop: return dropArcColor;
+            case ThrowMode.Strong: return strongArcColor;
+            default: return mediumArcColor;
+        }
+    }
+
     /// <summary>
-    /// Aim direction: the camera's facing, biased upward by <see cref="launchAngle"/>.
+    /// The impulse for a throw in <paramref name="mode"/> (N·s). The body's velocity is added on top by
+    /// HeadController.ComputeLaunchVelocity, as before. Drop ignores camera pitch: a small push forward and up.
     /// </summary>
-    private Vector3 ComputeLaunchDirection()
+    private Vector3 LaunchImpulse(ThrowMode mode, float headMass)
+    {
+        switch (mode)
+        {
+            case ThrowMode.Strong:
+                return ComputeLaunchDirection(strongLaunchAngle) * strongLaunchForce;
+            case ThrowMode.Drop:
+                Vector3 forward = cameraRig ? cameraRig.AimRotation * Vector3.forward : transform.forward;
+                forward = Vector3.ProjectOnPlane(forward, Vector3.up);
+                forward = forward.sqrMagnitude > 0.0001f ? forward.normalized : transform.forward;
+                return (forward * dropForwardSpeed + Vector3.up * dropUpSpeed) * headMass;
+            default:
+                return ComputeLaunchDirection(launchAngle) * launchForce;
+        }
+    }
+
+    /// <summary>
+    /// Aim direction: the camera's facing, biased upward by <paramref name="angle"/> (degrees).
+    /// </summary>
+    private Vector3 ComputeLaunchDirection(float angle)
     {
         // The look rotation without the aim view tilt, so the tilt is purely visual.
         Quaternion aim = cameraRig ? cameraRig.AimRotation : transform.rotation;
@@ -285,7 +390,7 @@ public class HeadLauncher : MonoBehaviour
         {
             // Negative angle around the right axis pitches the direction up in Unity.
             float aimElevation = Mathf.Asin(Mathf.Clamp(aimForward.y, -1f, 1f)) * Mathf.Rad2Deg;
-            return Quaternion.AngleAxis(-LaunchAngleBias(aimElevation), aimRight) * aimForward;
+            return Quaternion.AngleAxis(-LaunchAngleBias(aimElevation, angle), aimRight) * aimForward;
         }
 
         Vector3 flat = Vector3.ProjectOnPlane(aimForward, Vector3.up);
@@ -293,7 +398,7 @@ public class HeadLauncher : MonoBehaviour
         // Straight down (or up) flattens to nothing; fall back to the body's own facing.
         flat = flat.sqrMagnitude > 0.0001f ? flat.normalized : transform.forward;
 
-        float radians = launchAngle * Mathf.Deg2Rad;
+        float radians = angle * Mathf.Deg2Rad;
         return flat * Mathf.Cos(radians) + Vector3.up * Mathf.Sin(radians);
     }
 
@@ -303,7 +408,7 @@ public class HeadLauncher : MonoBehaviour
     /// is kept wider than the bias) and never passes vertical. Identical to the old fixed bias
     /// below the fade start, so normal throws don't change.
     /// </summary>
-    private float LaunchAngleBias(float aimElevation)
+    private float LaunchAngleBias(float aimElevation, float launchAngle)
     {
         float end = Mathf.Clamp(launchAngleFadeEnd, -90f, 90f);
         float start = Mathf.Min(launchAngleFadeStart, end);
