@@ -4831,6 +4831,7 @@ Transform:
   - {fileID: 362203683}
   - {fileID: 1079034384}
   - {fileID: 1033711584}
+  - {fileID: 1755713314}
   m_Father: {fileID: 1486707976}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &98248409
@@ -61245,6 +61246,13 @@ MonoBehaviour:
   useCameraPitch: 1
   launchAngleFadeStart: 45
   launchAngleFadeEnd: 90
+  strongLaunchForce: 13
+  strongLaunchAngle: 5
+  dropForwardSpeed: 1.5
+  dropUpSpeed: 1
+  dropArcColor: {r: 0.55, g: 0.85, b: 1, a: 1}
+  mediumArcColor: {r: 1, g: 1, b: 1, a: 1}
+  strongArcColor: {r: 1, g: 0.6, b: 0.2, a: 1}
   bodyDistance: 4.5
   bodyHeight: 1.4
   aimCameraDistance: 3
@@ -83937,6 +83945,10 @@ MonoBehaviour:
   pickupTrigger: {fileID: 731842823}
   hitZone: {fileID: 463680564}
   pickupCooldown: 0.5
+  hitDamage: 5
+  minHitSpeed: 2
+  dropSettleLinearDamping: 4
+  dropSettleAngularDamping: 10
   groundNormalMinY: 0.5
   landedSpeed: 0.3
   landedSlowTime: 0.25
@@ -97611,6 +97623,72 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.1814855, y: 2, z: 0.18148553}
   m_Center: {x: 0, y: 1, z: -0.000000011175871}
+--- !u!1 &1755713313
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1755713314}
+  - component: {fileID: 1755713315}
+  - component: {fileID: 1755713316}
+  m_Layer: 0
+  m_Name: LevelExit
+  m_TagString: LevelExit
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1755713314
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1755713313}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 22.03, y: 2.31, z: 63.99}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 95720725}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &1755713315
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1755713313}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 3.85, y: 4.69, z: 4.08}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1755713316
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1755713313}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c3ff656ebf83c964da1757e6a67d82d0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MemoryLoader
 --- !u!1001 &1758101749
 PrefabInstance:
   m_ObjectHideFlags: 0
