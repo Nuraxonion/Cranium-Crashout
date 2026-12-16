@@ -81102,7 +81102,7 @@ MonoBehaviour:
   moveDeadzone: 0.15
   combatTurnSpeed: 1080
   attackFacingHold: 0.3
-  moveSpeed: 8
+  moveSpeed: 6
   jumpPower: 0
   coyoteTime: 0.12
   groundedStick: -2
