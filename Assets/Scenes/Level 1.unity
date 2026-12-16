@@ -11493,6 +11493,13 @@ MonoBehaviour:
   pickupTrigger: {fileID: 0}
   hitZone: {fileID: 0}
   pickupCooldown: 0.5
+  hitDamage: 5
+  minHitSpeed: 2
+  dropSettleLinearDamping: 4
+  dropSettleAngularDamping: 10
+  groundNormalMinY: 0.5
+  landedSpeed: 0.3
+  landedSlowTime: 0.25
   fallResetHeight: -10
 --- !u!54 &306490583
 Rigidbody:
@@ -13023,6 +13030,13 @@ MonoBehaviour:
   pickupTrigger: {fileID: 0}
   hitZone: {fileID: 0}
   pickupCooldown: 0.5
+  hitDamage: 5
+  minHitSpeed: 2
+  dropSettleLinearDamping: 4
+  dropSettleAngularDamping: 10
+  groundNormalMinY: 0.5
+  landedSpeed: 0.3
+  landedSlowTime: 0.25
   fallResetHeight: -10
 --- !u!54 &366055853
 Rigidbody:
@@ -14845,7 +14859,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 80158dfc6f3ddb3498111659b18bec3d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AttackCoordinator
-  maxAttackers: 2
+  maxMeleeAttackers: 2
+  maxRangedAttackers: 1
 --- !u!4 &425541844
 Transform:
   m_ObjectHideFlags: 0
@@ -36566,6 +36581,8 @@ MonoBehaviour:
   stickDeadzone: 0.1
   followSmoothTime: 0.05
   targetSwitchTime: 0.45
+  lookAtSmoothTime: 0.1
+  lookAtMinDistance: 0.75
   floorClearance: 0.6
   lookUpDollyStart: 15
   lookUpDollyEnd: 80
@@ -40040,16 +40057,11 @@ MonoBehaviour:
   moveDeadzone: 0.15
   combatTurnSpeed: 1080
   attackFacingHold: 0.3
-  gamepadToggleSprintCrouch: 1
-  walkSpeed: 6
-  runSpeed: 8
+  moveSpeed: 8
   jumpPower: 7
   coyoteTime: 0.12
   groundedStick: -2
   gravity: 15
-  defaultHeight: 2
-  crouchHeight: 1
-  crouchSpeed: 3
   rotationspeed: 500
   _camera: {fileID: 1019490924}
   knockbackDecay: 10
@@ -40095,6 +40107,13 @@ MonoBehaviour:
   useCameraPitch: 1
   launchAngleFadeStart: 45
   launchAngleFadeEnd: 90
+  strongLaunchForce: 13
+  strongLaunchAngle: 5
+  dropForwardSpeed: 1.5
+  dropUpSpeed: 1
+  dropArcColor: {r: 0.55, g: 0.85, b: 1, a: 1}
+  mediumArcColor: {r: 1, g: 1, b: 1, a: 1}
+  strongArcColor: {r: 1, g: 0.6, b: 0.2, a: 1}
   bodyDistance: 4.5
   bodyHeight: 1.4
   aimCameraDistance: 3
@@ -40107,6 +40126,7 @@ MonoBehaviour:
   Head: {fileID: 1515825950}
   headDistance: 1.5
   headHeight: 0.4
+  headCameraLookAtHeight: 1
   headController: {fileID: 1515825951}
   cameraRig: {fileID: 1019490928}
   bodyTarget: {fileID: 1094456092}
@@ -40201,6 +40221,8 @@ MonoBehaviour:
   damage: 20
   attackCooldown: 0.6
   comboResetTime: 1
+  bufferAttackInput: 1
+  inputBufferTime: 0.2
 --- !u!114 &1105582643
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -40291,7 +40313,6 @@ MonoBehaviour:
   backgroundColor: {r: 0, g: 0, b: 0, a: 0.55}
   visibleOnStart: 1
   sortingOrder: 20
-  playerMovement: {fileID: 0}
 --- !u!1 &1112977351
 GameObject:
   m_ObjectHideFlags: 0
@@ -52657,6 +52678,7 @@ Transform:
   - {fileID: 130965349}
   - {fileID: 1840375609}
   - {fileID: 1546899164}
+  - {fileID: 2091567089}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1431386568
@@ -55705,6 +55727,13 @@ MonoBehaviour:
   pickupTrigger: {fileID: 731842823}
   hitZone: {fileID: 463680564}
   pickupCooldown: 0.5
+  hitDamage: 5
+  minHitSpeed: 2
+  dropSettleLinearDamping: 4
+  dropSettleAngularDamping: 10
+  groundNormalMinY: 0.5
+  landedSpeed: 0.3
+  landedSlowTime: 0.25
   fallResetHeight: -10
 --- !u!1 &1517190195
 GameObject:
@@ -69284,6 +69313,13 @@ MonoBehaviour:
   pickupTrigger: {fileID: 0}
   hitZone: {fileID: 0}
   pickupCooldown: 0.5
+  hitDamage: 5
+  minHitSpeed: 2
+  dropSettleLinearDamping: 4
+  dropSettleAngularDamping: 10
+  groundNormalMinY: 0.5
+  landedSpeed: 0.3
+  landedSlowTime: 0.25
   fallResetHeight: -10
 --- !u!54 &1844469226
 Rigidbody:
@@ -77377,6 +77413,135 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2090904248}
   m_Mesh: {fileID: 4749707353668628313, guid: eddb3c581f9387849bccac59b7a9b378, type: 3}
+--- !u!1 &2091567088
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2091567089}
+  - component: {fileID: 2091567090}
+  m_Layer: 0
+  m_Name: Audio Source
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2091567089
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2091567088}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 83.63, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1428077903}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!82 &2091567090
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2091567088}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 1
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &2095151807
 GameObject:
   m_ObjectHideFlags: 0
