@@ -95,7 +95,7 @@ public static class BindingRebinder
         return action != null
             && action.type == InputActionType.Button
             && !FixedActions.Contains(action.name)
-            && !GameFeatures.IsActionHidden(action.name)
+            && !GameFeatures.IsBindingHidden(action.name, group)
             && BindingIndex(action, group) >= 0;
     }
 
@@ -287,7 +287,7 @@ public static class BindingRebinder
         InputBinding mask = InputBinding.MaskByGroup(group);
         foreach (InputAction other in action.actionMap.actions)
         {
-            if (other == action || other.name == SkipCutsceneAction || GameFeatures.IsActionHidden(other.name))
+            if (other == action || other.name == SkipCutsceneAction || GameFeatures.IsBindingHidden(other.name, group))
             {
                 continue;
             }

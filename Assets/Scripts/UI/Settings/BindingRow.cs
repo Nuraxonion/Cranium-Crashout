@@ -178,6 +178,11 @@ public class BindingRow : MonoBehaviour, ISubmitHandler, IPointerClickHandler
 
     private string Display(string group)
     {
+        // Switched off for this device (GameFeatures, e.g. head recall on the gamepad): show as unbound.
+        if (GameFeatures.IsBindingHidden(Action.name, group))
+        {
+            return NoBinding;
+        }
         // Composites (W/A/S/D) come out as one entry; several bindings are joined with " | ".
         string text = Action.GetBindingDisplayString(InputBinding.MaskByGroup(group));
         return string.IsNullOrEmpty(text) ? NoBinding : text;

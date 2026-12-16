@@ -241,7 +241,9 @@ public class HeadLauncher : MonoBehaviour
 
         // Respawn. Deliberately Reattach rather than TryPickUp, so it bypasses the pickup
         // cooldown and always works — it exists to rescue a demo, not to be balanced.
-        if (GameInput.RespawnHead.WasPressedThisFrame())
+        // Keyboard only for now: gamepad Y is switched off (GameFeatures.HeadRecallOnGamepad).
+        if (GameInput.RespawnHead.WasPressedThisFrame()
+            && (GameFeatures.HeadRecallOnGamepad || !GameInput.IsFromGamepad(GameInput.RespawnHead)))
         {
             headController.Reattach();
         }
