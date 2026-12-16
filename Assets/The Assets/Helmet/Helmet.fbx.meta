@@ -1,9 +1,19 @@
 fileFormatVersion: 2
-guid: 9153877b2c8c30449be796306863cba6
+guid: cac24f06023355e44bdd2f9e96f36975
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: openPBR_shader1
+    second: {fileID: 2100000, guid: b8ba0fa6e9c03484c8da9663b06aa04e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: standardSurface2
+    second: {fileID: 2100000, guid: f2b4e9e46ef975b4ab8fe0f66d919b26, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

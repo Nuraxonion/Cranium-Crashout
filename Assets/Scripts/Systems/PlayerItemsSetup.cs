@@ -8,15 +8,15 @@ using UnityEngine.SceneManagement;
 /// Only adds what is missing, so a scene that already has it (Test_Level's crystal setup,
 /// Weapon_Test's PlayerWeapon) keeps its own and never gets a second trigger:
 /// - PlayerWeapon and PlayerBuffs on the player root (with the start weapon if the scene gives none)
-/// - ConsumableManager on Body, with an "Item hold point" child
+/// - ConsumableManager on Body (the held crystal is shown in the HUD slot, not on the player)
 /// - a "ConsumablePickupTrigger" child on Body (trigger capsule + ConsumablePickup)
 /// - HeadKnockoff on the player root (head comes off after a lot of damage in a short time), with the values below
 /// - the animated body (Resources/PlayerBodyRig.prefab) under Body; the old static body mesh is hidden, not deleted
+/// - ShadowLightManager on the player root: only the lights closest to the camera cast shadows (values below)
 /// </summary>
 public class PlayerItemsSetup : MonoBehaviour
 {
     private const float FindInterval = 0.5f;
-    private const string HoldPointName = "Item hold point";
     private const string TriggerName = "ConsumablePickupTrigger";
     private const string BodyRigResource = "PlayerBodyRig"; // Assets/Resources/PlayerBodyRig.prefab
 
@@ -44,6 +44,10 @@ public class PlayerItemsSetup : MonoBehaviour
     [Header("Animated body")]
     [Tooltip("Put the animated body (Assets/Resources/PlayerBodyRig.prefab) under Body and hide the old static body mesh. Its alignment is set on that prefab, once for all levels.")]
     [SerializeField] private bool addAnimatedBody = true;
+
+    [Header("Shadowed lights")]
+    [Tooltip("Add ShadowLightManager to the player: only the lights closest to the camera cast shadows (fits URP's shadow atlas). Applied live, also while playing.")]
+    [SerializeField] private ShadowLightSettings shadowLights = new ShadowLightSettings();
 
     private GameObject setUpPlayer;
     private float nextFindTime;
@@ -97,6 +101,11 @@ public class PlayerItemsSetup : MonoBehaviour
             player.AddComponent<HeadKnockoff>().Settings = headKnockoff;
         }
 
+        if (player.GetComponent<ShadowLightManager>() == null)
+        {
+            player.AddComponent<ShadowLightManager>().Settings = shadowLights;
+        }
+
         PlayerWeapon weapon = player.GetComponentInChildren<PlayerWeapon>(true);
         if (weapon == null && addPlayerWeapon)
         {
@@ -119,10 +128,6 @@ public class PlayerItemsSetup : MonoBehaviour
         if (manager == null)
         {
             manager = body.gameObject.AddComponent<ConsumableManager>();
-        }
-        if (manager.holdPoint == null)
-        {
-            manager.holdPoint = CreateChild(manager.transform, HoldPointName).transform;
         }
 
         if (player.GetComponentInChildren<ConsumablePickup>(true) == null)

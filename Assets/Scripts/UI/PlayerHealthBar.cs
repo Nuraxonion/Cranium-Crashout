@@ -14,13 +14,16 @@ using UnityEngine;
 /// screen fade is drawn above it.
 ///
 /// It also creates the block energy bar (Assets/Resources/UI/BlockBar.prefab, built by Tools >
-/// Cranium Crashout > Setup Block Bar) and binds it to the player's PlayerCombat. Both bars are
-/// shown, hidden and destroyed together.
+/// Cranium Crashout > Setup Block Bar) and binds it to the player's PlayerCombat, and the crystal slot
+/// (Assets/Resources/UI/CrystalSlot.prefab, built by Tools > Cranium Crashout > Setup Crystal Slot),
+/// bound to the player's ConsumableManager. All three are shown, hidden and destroyed together.
 /// </summary>
 public class PlayerHealthBar : MonoBehaviour
 {
     private const string PrefabResource = "UI/BoneHealthBar"; // Assets/Resources/UI/BoneHealthBar.prefab
     private const string BlockBarResource = "UI/BlockBar";    // Assets/Resources/UI/BlockBar.prefab
+    private const string CrystalSlotResource = "UI/CrystalSlot"; // Assets/Resources/UI/CrystalSlot.prefab
+    private const float CrystalBindInterval = 0.5f;
 
     [Header("Source")]
     [Tooltip("The player's Health. Empty = the Health on the object tagged \"Player\".")]
@@ -36,6 +39,8 @@ public class PlayerHealthBar : MonoBehaviour
 
     private BoneHealthBarView view; // the created bar
     private BlockBarView blockBar;  // the created block energy bar
+    private CrystalSlotView crystalSlot; // the created crystal slot
+    private float nextCrystalBindTime;
     private Health subscribedTo;
     private float targetFraction = 1f;
     private float shownFraction = 1f;
@@ -46,6 +51,7 @@ public class PlayerHealthBar : MonoBehaviour
     private void Awake()
     {
         CreateBlockBar();
+        CreateCrystalSlot();
 
         BoneHealthBarView prefab = Resources.Load<BoneHealthBarView>(PrefabResource);
         if (prefab == null)
@@ -79,6 +85,38 @@ public class PlayerHealthBar : MonoBehaviour
         }
     }
 
+    private void CreateCrystalSlot()
+    {
+        CrystalSlotView prefab = Resources.Load<CrystalSlotView>(CrystalSlotResource);
+        if (prefab == null)
+        {
+            Debug.LogWarning("PlayerHealthBar: no Resources/" + CrystalSlotResource + ".prefab. Run Tools > Cranium Crashout > Setup Crystal Slot. No crystal slot is shown.", this);
+            return;
+        }
+        crystalSlot = Instantiate(prefab);
+        crystalSlot.name = "CrystalSlot (runtime UI)";
+        Canvas canvas = crystalSlot.GetComponent<Canvas>();
+        if (canvas != null)
+        {
+            canvas.sortingOrder = sortingOrder;
+        }
+    }
+
+    // PlayerItemsSetup adds the ConsumableManager at scene load, so look for it until it's there.
+    private void TryBindCrystalSlot()
+    {
+        if (crystalSlot == null || crystalSlot.IsBound || health == null || Time.unscaledTime < nextCrystalBindTime)
+        {
+            return;
+        }
+        nextCrystalBindTime = Time.unscaledTime + CrystalBindInterval;
+        ConsumableManager items = health.GetComponentInChildren<ConsumableManager>(true);
+        if (items != null)
+        {
+            crystalSlot.Bind(items);
+        }
+    }
+
     private void SetBarsVisible(bool visible)
     {
         if (view != null)
@@ -88,6 +126,10 @@ public class PlayerHealthBar : MonoBehaviour
         if (blockBar != null)
         {
             blockBar.gameObject.SetActive(visible);
+        }
+        if (crystalSlot != null)
+        {
+            crystalSlot.gameObject.SetActive(visible);
         }
     }
 
@@ -136,6 +178,9 @@ public class PlayerHealthBar : MonoBehaviour
             }
             blockBar.Bind(combat);
         }
+
+        // The crystal slot follows the ConsumableManager below the same player.
+        TryBindCrystalSlot();
     }
 
     private void OnDisable()
@@ -161,10 +206,16 @@ public class PlayerHealthBar : MonoBehaviour
         {
             Destroy(blockBar.gameObject);
         }
+        if (crystalSlot != null)
+        {
+            Destroy(crystalSlot.gameObject);
+        }
     }
 
     private void Update()
     {
+        TryBindCrystalSlot();
+
         if (shownFraction == targetFraction) // MoveTowards lands exactly on the target
         {
             return;

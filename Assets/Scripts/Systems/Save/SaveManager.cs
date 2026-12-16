@@ -44,6 +44,7 @@ public class SaveManager : MonoBehaviour
     // What to do once the scene being loaded is ready (set by NewGame / Load).
     private string pendingScene;
     private string pendingCheckpointId;
+    private List<string> pendingActivatedCheckpoints; // null = none (new game, next level)
     private string pendingSaveReason; // null = don't save on arrival
 
     // A memory cutscene is playing: the level it ended, and the items carried on to the next level.
@@ -327,11 +328,12 @@ public class SaveManager : MonoBehaviour
         {
             playtime.Reset(data.playtimeSeconds);
         }
-        BeginLoad(data.scene, data.checkpointId, null, ItemProgress.FromSave(data));
+        BeginLoad(data.scene, data.checkpointId, null, ItemProgress.FromSave(data), data.activatedCheckpoints);
         return true;
     }
 
-    private void BeginLoad(string sceneName, string checkpointId, string saveOnArrival, ItemProgress.State items)
+    private void BeginLoad(string sceneName, string checkpointId, string saveOnArrival, ItemProgress.State items,
+        List<string> activatedCheckpoints = null)
     {
         if (ItemProgress.Instance != null)
         {
@@ -339,6 +341,7 @@ public class SaveManager : MonoBehaviour
         }
         pendingScene = sceneName;
         pendingCheckpointId = checkpointId ?? "";
+        pendingActivatedCheckpoints = activatedCheckpoints != null ? new List<string>(activatedCheckpoints) : null;
         pendingSaveReason = saveOnArrival;
         autosaveRequested = false;
         SceneLoader.Instance.Load(sceneName);
@@ -369,14 +372,30 @@ public class SaveManager : MonoBehaviour
             return;
         }
         string checkpointId = pendingCheckpointId;
+        List<string> activatedCheckpoints = pendingActivatedCheckpoints;
         string saveReason = pendingSaveReason;
         bool matches = sceneName == pendingScene;
         pendingScene = null;
         pendingCheckpointId = null;
+        pendingActivatedCheckpoints = null;
         pendingSaveReason = null;
         if (!matches)
         {
             return;
+        }
+
+        // Checkpoints reached before the save: lanterns lit at once, no sound (the current one is
+        // lit by PlaceAtCheckpoint below, which also covers old saves without the list).
+        if (activatedCheckpoints != null && respawnManager != null)
+        {
+            foreach (string id in activatedCheckpoints)
+            {
+                Checkpoint reached = string.IsNullOrEmpty(id) ? null : FindCheckpoint(id);
+                if (reached != null)
+                {
+                    respawnManager.RestoreActivated(reached);
+                }
+            }
         }
 
         if (!string.IsNullOrEmpty(checkpointId))
@@ -561,6 +580,7 @@ public class SaveManager : MonoBehaviour
             name = currentName,
             scene = SceneLoader.ActiveSceneName,
             checkpointId = checkpoint != null ? checkpoint.Id : "",
+            activatedCheckpoints = respawnManager != null ? respawnManager.ActivatedCheckpointIds() : new List<string>(),
             playtimeSeconds = playtime.Seconds,
             savedAtUtc = DateTime.UtcNow.ToString("o"),
             gameVersion = Application.version,

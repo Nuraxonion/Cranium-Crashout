@@ -7,7 +7,7 @@ using UnityEngine;
 /// </summary>
 public abstract class ConsumableData : ItemData
 {
-    [Tooltip("Icon for the UI (held item).")]
+    [Tooltip("Gem shown in the HUD crystal slot while this crystal is held. Empty = the default green gem (set on Resources/UI/CrystalSlot.prefab).")]
     public Sprite icon;
 
     /// <summary>Applies the item's effect to the user (the Player root).</summary>
