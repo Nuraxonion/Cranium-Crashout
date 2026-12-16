@@ -147,11 +147,22 @@ public class EnemyData : ScriptableObject
 
     public Color hitFlashColor = Color.white;
 
-    [Tooltip("Colour the body pulses to during the wind-up.")]
+    [Tooltip("Colour the body pulses to during the wind-up. Only for enemies without a Telegraph Model (Archer); " +
+             "with one, only the weapon blinks (Weapon Blink settings).")]
     public Color windupColor = new Color(1f, 0.45f, 0f);
 
-    [Tooltip("Pulses per second during the wind-up.")]
+    [Tooltip("Body pulses per second during the wind-up (enemies without a Telegraph Model).")]
     public float windupPulseFrequency = 5f;
+
+    [Tooltip("Colour the weapon lights up in during the wind-up (emission; enemies with a Telegraph Model, e.g. the Swordsman).")]
+    [ColorUsage(false, true)]
+    public Color weaponBlinkColor = Color.white;
+
+    [Tooltip("Brightness of the weapon blink (x Weapon Blink Color). Above 1 it glows where the level has bloom.")]
+    public float weaponBlinkIntensity = 2f;
+
+    [Tooltip("Weapon blinks per second during the wind-up. Each blink starts 'on'; 5 = three blinks in a 0.6 s wind-up.")]
+    public float weaponBlinkFrequency = 5f;
 
     [Header("Stun")]
     [Tooltip("Stun length when Stun() is called without a duration (s).")]

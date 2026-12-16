@@ -22,9 +22,11 @@ using UnityEngine;
 ///    flash and the wind-up pulse in Awake.
 /// 5. Sword: a "Weapon Holder" under the LEFT-hand bone (the Swordsman's attack clip swings the left
 ///    arm) with Assets/Prefabs/Weapons/HandSword.prefab nested in it. It is part of the rig prefab, so the
-///    hit flash and wind-up pulse include it. Running the tool again keeps the holder's position,
-///    rotation and scale (tune it once on SwordsmanBodyRig.prefab). The Swordsman's WeaponDropper gets
-///    Held Weapon = Sword and Held Weapon Model = the holder, so a dropped Sword leaves the hand empty.
+///    hit flash includes it. Running the tool again keeps the holder's position, rotation and scale
+///    (tune it once on SwordsmanBodyRig.prefab). The Swordsman's WeaponDropper gets Held Weapon = Sword
+///    and Held Weapon Model = the holder, so a dropped Sword leaves the hand empty.
+/// 6. Telegraph: the Swordsman's EnemyBase gets Telegraph Model = the holder, so during the wind-up only
+///    the sword blinks (the body no longer pulses).
 /// </summary>
 public static class EnemyAnimationSetup
 {
@@ -485,6 +487,22 @@ public static class EnemyAnimationSetup
         serialized.ApplyModifiedPropertiesWithoutUndo();
     }
 
+    /// <summary>Swordsman's EnemyBase: Telegraph Model = the Weapon Holder (only the sword blinks in the wind-up).</summary>
+    private static void LinkTelegraphModel(GameObject contents)
+    {
+        EnemyBase enemy = contents.GetComponent<EnemyBase>();
+        Transform holder = FindDeep(contents.transform, WeaponHolderName);
+        if (enemy == null || holder == null)
+        {
+            Debug.LogWarning(LogPrefix + "Telegraph Model not set (" + (enemy == null ? "no EnemyBase" : "no Weapon Holder") +
+                "): the whole body pulses in the wind-up.");
+            return;
+        }
+        var serialized = new SerializedObject(enemy);
+        serialized.FindProperty("telegraphModel").objectReferenceValue = holder;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
     private static bool NestIntoSwordsman()
     {
         GameObject rigAsset = AssetDatabase.LoadAssetAtPath<GameObject>(RigPrefabPath);
@@ -517,6 +535,7 @@ public static class EnemyAnimationSetup
             }
 
             LinkHeldWeapon(contents);
+            LinkTelegraphModel(contents);
 
             PrefabUtility.SaveAsPrefabAsset(contents, SwordsmanPrefabPath);
             return true;

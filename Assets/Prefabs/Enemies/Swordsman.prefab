@@ -448,6 +448,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SwordsmanEnemy
   data: {fileID: 11400000, guid: 9932e4d69af96b0429045a5fa728b566, type: 2}
   debugSightRay: 0
+  telegraphModel: {fileID: 290866664796425431}
   attackPoint: {fileID: 709628044435458287}
 --- !u!114 &1530243528086726050
 MonoBehaviour:
@@ -559,6 +560,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 314ff8dcf32ef5546a8ddfc3470f2e0c, type: 3}
+--- !u!4 &290866664796425431 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1629698988688303078, guid: 314ff8dcf32ef5546a8ddfc3470f2e0c, type: 3}
+  m_PrefabInstance: {fileID: 1338843598185426737}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1101189644235588245 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2151789391648239012, guid: 314ff8dcf32ef5546a8ddfc3470f2e0c, type: 3}
