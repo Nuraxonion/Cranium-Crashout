@@ -100,7 +100,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FakeDoor
   hinge: {fileID: 4324542045546159603}
-  damage: 50
+  damage: 30
   cooldown: 1.2
   shakeAngle: 4
   shakeDuration: 0.35

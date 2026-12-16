@@ -20,8 +20,8 @@ MonoBehaviour:
   wanderRadius: 5
   wanderPauseMin: 2
   wanderPauseMax: 5
-  sightRange: 12
-  sightAngle: 110
+  sightRange: 16
+  sightAngle: 180
   eyeHeight: 1.6
   sightAimBelowTop: 0.3
   proximityRadius: 2.5
@@ -37,14 +37,14 @@ MonoBehaviour:
   searchSpeed: 3.5
   searchTurnSpeed: 120
   attackRange: 3
-  attackDamage: 25
+  attackDamage: 20
   attackHitRadius: 2
   targetLayers:
     serializedVersion: 2
     m_Bits: 1
   windupDuration: 0.6
   windupTurnSpeed: 90
-  recoveryMin: 0.5
+  recoveryMin: 0.8
   recoveryMax: 1.5
   backstepDistance: 1.5
   circleDistanceMin: 4
@@ -60,6 +60,9 @@ MonoBehaviour:
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
   windupColor: {r: 1, g: 0.45, b: 0, a: 1}
   windupPulseFrequency: 5
+  weaponBlinkColor: {r: 1, g: 1, b: 1, a: 1}
+  weaponBlinkIntensity: 2
+  weaponBlinkFrequency: 5
   stunDuration: 1
   corpseMass: 1
   deathImpulse: 2.5
