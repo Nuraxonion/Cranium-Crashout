@@ -3,7 +3,32 @@ guid: d076417e40d94a449866dd22384ed2f6
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Bone_Texture
+    second: {fileID: 2100000, guid: 5fd266c2fe1626643bb168501134a6a1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: IN_shoe_
+    second: {fileID: 2100000, guid: 0068e7dd72d8cc047bb0add4cbcc8c90, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: armor1
+    second: {fileID: 2100000, guid: 7419ef5c10b2de443bd0dedacba255b1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: shoe
+    second: {fileID: 2100000, guid: 01e4941c3c99f2947930079c7501557c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: standardSurface1
+    second: {fileID: 2100000, guid: 9a5202542b7e9fe4183be1bb6c81fdd9, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -126,7 +151,7 @@ ModelImporter:
     armStretch: 0.05
     legStretch: 0.05
     feetSpacing: 0
-    globalScale: 0.12
+    globalScale: 12
     rootMotionBoneName: 
     hasTranslationDoF: 0
     hasExtraRoot: 0

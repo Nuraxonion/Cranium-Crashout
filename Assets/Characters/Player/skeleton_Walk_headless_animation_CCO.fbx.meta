@@ -3,7 +3,32 @@ guid: b3e41773cd773b44d8570e9859daf675
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Bone_Texture
+    second: {fileID: 2100000, guid: 2bf9adca7c636d842a15fdcdc246641a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: IN_shoe_
+    second: {fileID: 2100000, guid: 6ccfbf5e9f89a314b9283abd598bee63, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: armor1
+    second: {fileID: 2100000, guid: 0f7a84d7fa909f9478c3a8dc28abc140, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: shoe
+    second: {fileID: 2100000, guid: 3fb24a61e89ff3443b0cd761de9fd706, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: standardSurface1
+    second: {fileID: 2100000, guid: 45b87adabb91e264bb6457ff0d721960, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
