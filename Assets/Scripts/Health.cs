@@ -1,13 +1,17 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 
 public class Health : MonoBehaviour
 {
     [SerializeField] private float maxHealth = 100f;
     private float currentHealth;
-    [SerializeField] private float coneAngle = 70f;
-    private float threshold;
+
+    // Was "coneAngle": FormerlySerializedAs keeps the values already saved in scenes and prefabs (e.g. Level2's player: 50).
+    [Tooltip("Full width (degrees) of the cone in front of this character in which hits are blocked while blocking. Read on every hit, so it can be tuned in Play mode.")]
+    [FormerlySerializedAs("coneAngle")]
+    [SerializeField, Range(0f, 360f)] private float blockAngle = 70f;
 
     [Header("Death")]
     [Tooltip("Off for the player, on for enemies that should disappear.")]
@@ -27,7 +31,7 @@ public class Health : MonoBehaviour
     public bool IsInvulnerable => Time.time < invulnerableUntil;
     public bool IsBlocking => isBlocking;
     /// <summary>Full width of the front cone (degrees) in which hits are blocked.</summary>
-    public float BlockConeAngle => coneAngle;
+    public float BlockConeAngle => blockAngle;
 
     /// <summary>Raised when a hit is blocked.</summary>
     public event Action<DamageInfo> OnBlocked;
@@ -44,7 +48,6 @@ public class Health : MonoBehaviour
     void Awake()
     {
         currentHealth = maxHealth;
-        threshold = Mathf.Cos(coneAngle * 0.5f * Mathf.Deg2Rad);
     }
     private bool isBlocking = false;
     public void TakeDamage(DamageInfo info)
@@ -57,8 +60,11 @@ public class Health : MonoBehaviour
         // so this one check covers them all.
         if (IsInvulnerable) return;
 
-        if (isBlocking)
+        // Unblockable hits (e.g. spike traps) always go through, whatever the facing.
+        if (isBlocking && !info.unblockable)
         {
+            // Computed per hit, so a Block Angle changed in Play mode applies at once.
+            float threshold = Mathf.Cos(blockAngle * 0.5f * Mathf.Deg2Rad);
             if (IsInFrontCone(info.sourcePosition, threshold))
             {
                 Debug.unityLogger.Log("Damage Blocked");
