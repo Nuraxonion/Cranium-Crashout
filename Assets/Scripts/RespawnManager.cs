@@ -7,7 +7,8 @@ public class RespawnManager : MonoBehaviour
     
    private Checkpoint currentCheckpoint;
 
-   // Checkpoints whose sound has played, so walking back to an older one stays silent.
+   // Checkpoints reached in this level (sound played, lantern lit), so walking back to an older
+   // one stays silent. Saved as SaveData.activatedCheckpoints.
    private readonly HashSet<Checkpoint> heardCheckpoints = new HashSet<Checkpoint>();
 
    /// <summary>Raised when a new checkpoint becomes the respawn point (the save system autosaves here).</summary>
@@ -106,6 +107,8 @@ public class RespawnManager : MonoBehaviour
           {
               GameSfx.Play(SfxId.Checkpoint, checkpoint.transform.position);
           }
+          checkpoint.SetActivated(instant: false); // its lantern fades in (stays lit from now on)
+          // Before the event: the autosave it triggers stores the updated activated list.
           CheckpointReached?.Invoke(checkpoint);
       }
     
@@ -166,11 +169,38 @@ public class RespawnManager : MonoBehaviour
        currentCheckpoint = checkpoint;
        if (checkpoint != null)
        {
-           heardCheckpoints.Add(checkpoint); // reached before the save, so no sound for it
+           RestoreActivated(checkpoint); // reached before the save: lit, no sound
        }
        Vector3 pos = checkpoint ? checkpoint.RespawnLocation.position : startPosition;
        Quaternion rot = checkpoint ? checkpoint.RespawnLocation.rotation : startRotation;
        MoveTo(pos, rot);
+   }
+
+   /// <summary>
+   /// Ids of the checkpoints reached in this level (their lanterns are lit), for the save file.
+   /// </summary>
+   public List<string> ActivatedCheckpointIds()
+   {
+       var ids = new List<string>();
+       foreach (Checkpoint checkpoint in heardCheckpoints)
+       {
+           if (checkpoint != null)
+           {
+               ids.Add(checkpoint.Id);
+           }
+       }
+       return ids;
+   }
+
+   /// <summary>
+   /// A checkpoint reached before the save (used when loading): its lantern is lit at once and
+   /// reaching it again plays no sound. Doesn't change the respawn point.
+   /// </summary>
+   public void RestoreActivated(Checkpoint checkpoint)
+   {
+       if (checkpoint == null) return;
+       heardCheckpoints.Add(checkpoint);
+       checkpoint.SetActivated(instant: true);
    }
 
    /// <summary>Stops movement, reattaches the head, teleports and cuts the camera to the new spot.</summary>

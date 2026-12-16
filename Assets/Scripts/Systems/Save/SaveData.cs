@@ -25,6 +25,11 @@ public class SaveData
     public string scene = "";
     /// <summary>Checkpoint to continue at; empty = the level start.</summary>
     public string checkpointId = "";
+    /// <summary>
+    /// Checkpoints reached in this level (Checkpoint.Id), lit again on load. Old saves without it light
+    /// only <see cref="checkpointId"/>.
+    /// </summary>
+    public List<string> activatedCheckpoints = new List<string>();
     /// <summary>Time actually played (not paused, not loading), in seconds.</summary>
     public double playtimeSeconds;
     /// <summary>When it was saved, ISO 8601 in UTC (e.g. 2026-12-09T14:32:10.0000000Z).</summary>
