@@ -6,6 +6,9 @@ public class PlayerWeapon : MonoBehaviour
 {
     public WeaponData currentWeapon; // weapon at the start (can be empty)
 
+    /// <summary>Raised by Equip / Swap with the new weapon (can be null). HeldWeaponView swaps the hand model on it.</summary>
+    public event System.Action<WeaponData> WeaponChanged;
+
     PlayerCombat combat;
 
     void Start()
@@ -42,6 +45,7 @@ public class PlayerWeapon : MonoBehaviour
             combat = GetComponentInChildren<PlayerCombat>();
         }
         ApplyStats();
+        WeaponChanged?.Invoke(weapon);
     }
 
     // copy the weapon's numbers into PlayerCombat
