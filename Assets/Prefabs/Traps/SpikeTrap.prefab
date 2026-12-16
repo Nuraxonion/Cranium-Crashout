@@ -50,10 +50,14 @@ MonoBehaviour:
   popUpTime: 0.08
   stayUpTime: 0.5
   retractTime: 1.2
-  downTime: 1.5
+  downTime: 0.5
   startDelay: 0
   autoCycle: 1
   damage: 20
+  bumpSpeed: 3
+  hitLayers:
+    serializedVersion: 2
+    m_Bits: 65
   hurtsEnemies: 0
   hurtFromHeight: 0.5
   hurtZoneHeight: 1

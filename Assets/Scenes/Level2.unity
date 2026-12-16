@@ -80801,7 +80801,7 @@ MonoBehaviour:
   moveDeadzone: 0.15
   combatTurnSpeed: 1080
   attackFacingHold: 0.3
-  moveSpeed: 8
+  moveSpeed: 6
   jumpPower: 0
   coyoteTime: 0.12
   groundedStick: -2
@@ -81030,13 +81030,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerHealthBar
   health: {fileID: 0}
-  barSize: {x: 30, y: 300}
-  margin: {x: 40, y: 40}
-  fillColor: {r: 0.85, g: 0.1, b: 0.1, a: 1}
-  backgroundColor: {r: 0.1, g: 0.1, b: 0.1, a: 0.75}
   smoothingSpeed: 2
   sortingOrder: 10
-  fillImage: {fileID: 0}
 --- !u!114 &1105582647
 MonoBehaviour:
   m_ObjectHideFlags: 0
