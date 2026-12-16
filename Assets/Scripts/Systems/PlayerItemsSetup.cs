@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 /// Only adds what is missing, so a scene that already has it (Test_Level's crystal setup,
 /// Weapon_Test's PlayerWeapon) keeps its own and never gets a second trigger:
 /// - PlayerWeapon and PlayerBuffs on the player root (with the start weapon if the scene gives none)
-/// - ConsumableManager on Body, with an "Item hold point" child
+/// - ConsumableManager on Body (the held crystal is shown in the HUD slot, not on the player)
 /// - a "ConsumablePickupTrigger" child on Body (trigger capsule + ConsumablePickup)
 /// - HeadKnockoff on the player root (head comes off after a lot of damage in a short time), with the values below
 /// - the animated body (Resources/PlayerBodyRig.prefab) under Body; the old static body mesh is hidden, not deleted
@@ -17,7 +17,6 @@ using UnityEngine.SceneManagement;
 public class PlayerItemsSetup : MonoBehaviour
 {
     private const float FindInterval = 0.5f;
-    private const string HoldPointName = "Item hold point";
     private const string TriggerName = "ConsumablePickupTrigger";
     private const string BodyRigResource = "PlayerBodyRig"; // Assets/Resources/PlayerBodyRig.prefab
 
@@ -129,10 +128,6 @@ public class PlayerItemsSetup : MonoBehaviour
         if (manager == null)
         {
             manager = body.gameObject.AddComponent<ConsumableManager>();
-        }
-        if (manager.holdPoint == null)
-        {
-            manager.holdPoint = CreateChild(manager.transform, HoldPointName).transform;
         }
 
         if (player.GetComponentInChildren<ConsumablePickup>(true) == null)
