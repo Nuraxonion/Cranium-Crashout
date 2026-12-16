@@ -31,6 +31,11 @@ public abstract class EnemyBase : MonoBehaviour
 
     static readonly List<EnemyBase> allEnemies = new List<EnemyBase>();
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+    const string EmissionKeyword = "_EMISSION";
+    // Weapon materials with emission switched on, one copy per original material, shared by all enemies.
+    // Only the enemies' weapons use them, so the player's sword (same original material) never blinks.
+    static readonly Dictionary<Material, Material> emissiveCopies = new Dictionary<Material, Material>();
     // Shared buffer for the sight raycasts (main thread only).
     static readonly RaycastHit[] sightHits = new RaycastHit[16];
     static bool warnedNoCoordinator;
@@ -41,6 +46,11 @@ public abstract class EnemyBase : MonoBehaviour
              "To the player: green = clear, red = blocked, with a cross at the hit point. " +
              "Group alerts: cyan = ally hears it, magenta = blocked.")]
     [SerializeField] private bool debugSightRay;
+
+    [Tooltip("The enemy's weapon model (Swordsman: the Weapon Holder in the hand, set by Setup Enemy Animation). " +
+             "During the wind-up only this blinks (EnemyData Weapon Blink settings). " +
+             "Empty = the whole body pulses in the wind-up colour instead (Archer).")]
+    [SerializeField] private Transform telegraphModel;
 
     public EnemyState State { get; private set; } = EnemyState.Wander;
     public float StaggerMeter { get; private set; }
@@ -95,7 +105,10 @@ public abstract class EnemyBase : MonoBehaviour
     private float flashUntil;
     private Color flashColor;
     private bool telegraphOn;
+    private float telegraphStartTime;
     private bool tinted;
+    private bool[] isWeaponRenderer; // under telegraphModel: blinks in the wind-up
+    private bool hasWeaponTelegraph; // any weapon renderer: the body no longer pulses
 
     private bool AgentReady => Agent != null && Agent.enabled && Agent.isOnNavMesh;
 
@@ -115,6 +128,7 @@ public abstract class EnemyBase : MonoBehaviour
             baseColors[i] = mat != null && mat.HasProperty(BaseColorId) ? mat.GetColor(BaseColorId) : Color.white;
         }
         propertyBlock = new MaterialPropertyBlock();
+        SetUpWeaponTelegraph();
 
         if (data == null)
         {
@@ -819,9 +833,16 @@ public abstract class EnemyBase : MonoBehaviour
         HasAttackSlot = false;
     }
 
-    /// <summary>Wind-up telegraph: the body pulses in EnemyData.windupColor while on.</summary>
+    /// <summary>
+    /// Wind-up telegraph. With a Telegraph Model only the weapon blinks (EnemyData Weapon Blink settings),
+    /// starting "on" at the beginning of the wind-up; without one the body pulses in EnemyData.windupColor.
+    /// </summary>
     protected void SetTelegraph(bool on)
     {
+        if (on && !telegraphOn)
+        {
+            telegraphStartTime = Time.time;
+        }
         telegraphOn = on;
     }
 
@@ -849,35 +870,125 @@ public abstract class EnemyBase : MonoBehaviour
         return false;
     }
 
+    // Hit flash and telegraph are written together per renderer, so neither wipes out the other
+    // (SetPropertyBlock replaces the whole block).
     private void UpdateTint()
     {
-        if (Time.time < flashUntil)
+        bool flashing = Time.time < flashUntil;
+        if (!flashing && !telegraphOn)
         {
-            ApplyTint(flashColor, 1f);
+            if (tinted)
+            {
+                ClearTint();
+            }
+            return;
         }
-        else if (telegraphOn)
-        {
-            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * data.windupPulseFrequency * 2f * Mathf.PI);
-            ApplyTint(data.windupColor, pulse);
-        }
-        else if (tinted)
-        {
-            ClearTint();
-        }
-    }
 
-    private void ApplyTint(Color color, float amount)
-    {
+        // Body pulse (only without a weapon telegraph, e.g. the Archer).
+        bool bodyPulse = telegraphOn && !hasWeaponTelegraph;
+        float pulse = bodyPulse
+            ? 0.5f + 0.5f * Mathf.Sin(Time.time * data.windupPulseFrequency * 2f * Mathf.PI)
+            : 0f;
+
+        // Weapon blink: hard on/off, "on" for the first half of each period, starting with the wind-up.
+        bool blinkOn = telegraphOn && hasWeaponTelegraph &&
+            Mathf.Repeat((Time.time - telegraphStartTime) * data.weaponBlinkFrequency, 1f) < 0.5f;
+        Color blinkEmission = data.weaponBlinkColor * data.weaponBlinkIntensity;
+
         for (int i = 0; i < renderers.Length; i++)
         {
-            if (renderers[i] == null)
+            Renderer r = renderers[i];
+            if (r == null)
             {
                 continue;
             }
-            propertyBlock.SetColor(BaseColorId, Color.Lerp(baseColors[i], color, amount));
-            renderers[i].SetPropertyBlock(propertyBlock);
+            propertyBlock.Clear();
+            if (flashing)
+            {
+                propertyBlock.SetColor(BaseColorId, flashColor);
+            }
+            else if (bodyPulse)
+            {
+                propertyBlock.SetColor(BaseColorId, Color.Lerp(baseColors[i], data.windupColor, pulse));
+            }
+            if (blinkOn && isWeaponRenderer[i])
+            {
+                propertyBlock.SetColor(EmissionColorId, blinkEmission);
+            }
+
+            if (propertyBlock.isEmpty)
+            {
+                r.SetPropertyBlock(null);
+            }
+            else
+            {
+                r.SetPropertyBlock(propertyBlock);
+            }
         }
         tinted = true;
+    }
+
+    /// <summary>
+    /// Marks the renderers under the Telegraph Model and gives them a copy of their material with emission
+    /// on (black, so they look unchanged until they blink). The original material stays untouched, so the
+    /// player's sword, which uses the same one, never blinks.
+    /// </summary>
+    private void SetUpWeaponTelegraph()
+    {
+        isWeaponRenderer = new bool[renderers.Length];
+        hasWeaponTelegraph = false;
+        if (telegraphModel == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (!r.transform.IsChildOf(telegraphModel))
+            {
+                continue;
+            }
+
+            Material[] materials = r.sharedMaterials;
+            bool canBlink = false;
+            for (int m = 0; m < materials.Length; m++)
+            {
+                Material copy = EmissiveCopy(materials[m]);
+                if (copy != null)
+                {
+                    materials[m] = copy;
+                    canBlink = true;
+                }
+            }
+            if (!canBlink)
+            {
+                Debug.LogWarning(name + ": '" + r.name + "' under the Telegraph Model has no material with an emission colour, so it can't blink.", this);
+                continue;
+            }
+            r.sharedMaterials = materials;
+            isWeaponRenderer[i] = true;
+            hasWeaponTelegraph = true;
+        }
+    }
+
+    private static Material EmissiveCopy(Material original)
+    {
+        if (original == null || !original.HasProperty(EmissionColorId))
+        {
+            return null;
+        }
+        // "!= null" also catches a copy Unity destroyed (e.g. between Play sessions without a domain reload).
+        if (emissiveCopies.TryGetValue(original, out Material copy) && copy != null)
+        {
+            return copy;
+        }
+        copy = new Material(original) { name = original.name + " (Telegraph)" };
+        copy.EnableKeyword(EmissionKeyword);
+        copy.SetColor(EmissionColorId, Color.black);
+        copy.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        emissiveCopies[original] = copy;
+        return copy;
     }
 
     private void ClearTint()
