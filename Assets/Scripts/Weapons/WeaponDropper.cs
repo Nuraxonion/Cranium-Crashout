@@ -6,6 +6,9 @@ public class WeaponDropper : MonoBehaviour
 {
     public WeaponPickup pickupPrefab;    // the weapon-on-the-ground prefab
     public WeaponData[] possibleWeapons; // one of these is dropped
+    // Off = this enemy never drops anything. Can be unticked on a single placed enemy in a level.
+    [Tooltip("Off: this enemy never drops anything. On: it drops with the Drop Chance below. Untick it on a placed enemy to turn drops off for that enemy only.")]
+    public bool dropsItems = true;
     [Range(0f, 1f)] public float dropChance = 0.5f; // 0.5 = 50% chance
     public float groundOffset = 0.3f;    // the weapon lies this high above the ground (m)
 
@@ -28,6 +31,10 @@ public class WeaponDropper : MonoBehaviour
 
     void Drop()
     {
+        if (!dropsItems)
+        {
+            return;
+        }
         if (pickupPrefab == null || possibleWeapons == null || possibleWeapons.Length == 0)
         {
             return;
