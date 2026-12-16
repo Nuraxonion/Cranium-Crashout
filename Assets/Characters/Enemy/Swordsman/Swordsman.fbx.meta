@@ -3,7 +3,42 @@ guid: 347b650431f8a634bb0f0cd2ed072623
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Leather
+    second: {fileID: 2100000, guid: f125a2a3918e97a47838bbcb66684bd9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Pants
+    second: {fileID: 2100000, guid: 14751dafa6da5494ca9459cf4feaa6a6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: hair
+    second: {fileID: 2100000, guid: e7cbc0ff256aee84a8c2b5bb9d658ac7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: jacke
+    second: {fileID: 2100000, guid: 0e1ee073b35c6fd40aaa57e13b3fec95, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: standardSurface6
+    second: {fileID: 2100000, guid: 4d34bd5c66f584d41b679ad56a3eba44, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: standardSurface7
+    second: {fileID: 2100000, guid: 3f2291eac9e07ee4f8c3e3f0d0f1c302, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: standardSurface9
+    second: {fileID: 2100000, guid: d25cab10ce4b6ff4f884f148f8fe1b96, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -97,7 +132,7 @@ ModelImporter:
     armStretch: 0.05
     legStretch: 0.05
     feetSpacing: 0
-    globalScale: 0.26
+    globalScale: 26
     rootMotionBoneName: 
     hasTranslationDoF: 0
     hasExtraRoot: 0
