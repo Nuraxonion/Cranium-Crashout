@@ -12,7 +12,10 @@ using UnityEngine.SceneManagement;
 /// - "Outline" (Hidden/Cranium/OccludedOutline) draws the rim where the player is hidden.
 ///
 /// The body is outlined the whole time. The head only while attached: thrown or knocked off, its
-/// outline turns off, and it comes back once the head is picked up again. Everything is hidden
+/// outline turns off, and it comes back once the head is picked up again. The sword and shield in the
+/// hands (<see cref="HeldWeaponView"/>) get copies too, rebuilt when the weapon model changes. Their
+/// mask copies also hide the body's outline where they cover it, like an arm in front of the ribs
+/// (any visible part of the player marks its pixels in the mask). Everything is hidden
 /// while paused (<see cref="PauseController"/>) and while a scene loads (<see cref="SceneLoader"/>).
 /// </summary>
 public class PlayerOutline : MonoBehaviour
@@ -59,6 +62,9 @@ public class PlayerOutline : MonoBehaviour
     [Tooltip("Outline the head too, while it is attached.")]
     [SerializeField] private bool includeHead = true;
 
+    [Tooltip("Outline the weapon and shield in the hands too (HeldWeaponView holders).")]
+    [SerializeField] private bool includeHeldItems = true;
+
     [Header("Shaders (keep assigned so builds include them)")]
     [SerializeField] private Shader maskShader;
     [SerializeField] private Shader outlineShader;
@@ -91,6 +97,9 @@ public class PlayerOutline : MonoBehaviour
     private HeadController head;
     private OutlinedMesh bodyOutline;
     private OutlinedMesh headOutline;
+    private readonly System.Collections.Generic.List<OutlinedMesh> heldOutlines = new System.Collections.Generic.List<OutlinedMesh>();
+    private HeldWeaponView heldView;
+    private bool heldVisible = true;
     private Transform bodySource;
     private float nextFindTime;
     private bool warnedMissingShader;
@@ -148,6 +157,11 @@ public class PlayerOutline : MonoBehaviour
         bool hidden = PauseController.IsPausedNow || (SceneLoader.Instance != null && SceneLoader.Instance.IsLoading);
         bodyOutline?.SetVisible(!hidden);
         headOutline?.SetVisible(!hidden && head != null && head.IsAttached);
+        heldVisible = !hidden;
+        foreach (OutlinedMesh held in heldOutlines)
+        {
+            held.SetVisible(heldVisible);
+        }
     }
 
     /// <summary>Finds the player and adds the outline copies. False if there is no usable player.</summary>
@@ -184,7 +198,60 @@ public class PlayerOutline : MonoBehaviour
             }
         }
         headOutline = head != null ? CreateOutline(head.transform) : null;
+
+        if (includeHeldItems)
+        {
+            heldView = playerObject.GetComponentInChildren<HeldWeaponView>(true);
+            if (heldView != null)
+            {
+                heldView.ModelsChanged += RebuildHeldOutlines;
+                RebuildHeldOutlines();
+            }
+        }
         return true;
+    }
+
+    /// <summary>Copies for every mesh in the weapon and shield holders (again after a weapon swap).</summary>
+    private void RebuildHeldOutlines()
+    {
+        DestroyHeldOutlines();
+        if (heldView == null)
+        {
+            return;
+        }
+        AddHeldOutlines(heldView.WeaponHolder);
+        AddHeldOutlines(heldView.ShieldHolder);
+    }
+
+    private void AddHeldOutlines(Transform holder)
+    {
+        if (holder == null)
+        {
+            return;
+        }
+        // Active, enabled renderers only: a swapped-out model is deactivated before it is destroyed.
+        foreach (MeshRenderer meshRenderer in holder.GetComponentsInChildren<MeshRenderer>())
+        {
+            if (!meshRenderer.enabled || meshRenderer.name == MaskObjectName || meshRenderer.name == OutlineObjectName)
+            {
+                continue;
+            }
+            OutlinedMesh outline = CreateOutline(meshRenderer.transform);
+            if (outline != null)
+            {
+                outline.SetVisible(heldVisible);
+                heldOutlines.Add(outline);
+            }
+        }
+    }
+
+    private void DestroyHeldOutlines()
+    {
+        foreach (OutlinedMesh outline in heldOutlines)
+        {
+            DestroyCopies(outline);
+        }
+        heldOutlines.Clear();
     }
 
     /// <summary>
@@ -283,6 +350,12 @@ public class PlayerOutline : MonoBehaviour
     {
         DestroyCopies(bodyOutline);
         DestroyCopies(headOutline);
+        DestroyHeldOutlines();
+        if (heldView != null)
+        {
+            heldView.ModelsChanged -= RebuildHeldOutlines;
+        }
+        heldView = null;
         bodyOutline = null;
         headOutline = null;
         bodySource = null;

@@ -20,6 +20,12 @@ using UnityEngine;
 ///    and PlayerAnimator. PlayerItemsSetup puts it under Player > Body in every level at runtime.
 ///    Running the tool again keeps the prefab's alignment (position, rotation, scale of the root and
 ///    the model) and the PlayerAnimator values.
+/// 4. Sword and shield: "Weapon Holder" under the right-hand bone and "Shield Holder" (with the shield
+///    from Assets/Test Assets/Shield.fbx) under the left-hand bone, plus HeldWeaponView, which puts the
+///    equipped weapon's Hand Model into the Weapon Holder. Running the tool again keeps the holders' and
+///    the shield's position, rotation and scale (tune them once on the prefab) and HeldWeaponView's values.
+///    Assets/Prefabs/Weapons/HandSword.prefab (Sword_001.fbx, its origin is the grip) is made once if
+///    missing and never overwritten; it becomes Sword.asset's Hand Model (if empty) and the fallback model.
 /// </summary>
 public static class PlayerAnimationSetup
 {
@@ -46,6 +52,23 @@ public static class PlayerAnimationSetup
     private const float BlockRaiseEndFrame = 12f;
     private const float BlockHoldStartFrame = 12f;
     private const float BlockHoldEndFrame = 30f;
+
+    // Sword and shield. Hands measured from Jakob's clips: the attack swings the right arm, the block raises the left.
+    private const string RightHandBone = "QuickRigCharacter_RightHand";
+    private const string LeftHandBone = "QuickRigCharacter_LeftHand";
+    private const string WeaponHolderName = "Weapon Holder";
+    private const string ShieldHolderName = "Shield Holder";
+    private const string ShieldName = "Shield";
+    private const string SwordModelPath = "Assets/Test Assets/Sword_001.fbx";
+    private const string ShieldModelPath = "Assets/Test Assets/Shield.fbx";
+    private const string HandSwordPath = "Assets/Prefabs/Weapons/HandSword.prefab";
+    private const string SwordDataPath = "Assets/ScriptableObject/Weapons/Sword.asset";
+    // Starting values from the old static setup in Level 1 (children of Player > Body): the models' own
+    // scale and rotation at a world scale of 1. The holders start at world scale 1, facing like the body.
+    private static readonly Quaternion SwordStartRotation = new Quaternion(-0.7933532f, 0f, 0f, 0.6087617f);
+    private const float SwordStartScale = 0.02f;
+    private static readonly Quaternion ShieldStartRotation = new Quaternion(0f, 0.70710677f, 0f, 0.7071068f);
+    private const float ShieldStartScale = 62.523f;
 
     // Hand-made 48-frame walk (replaces the FBX walk clip in the Walk state if present).
     private const string WalkOverridePath = ModelFolder + "/Walk2.anim";
@@ -79,8 +102,9 @@ public static class PlayerAnimationSetup
             return;
         }
 
-        // 3. Prefab.
-        BuildPrefab(controller, avatar);
+        // 3. Prefab (4. the hand sword first: the rig refers to it).
+        GameObject handSword = EnsureHandSword();
+        BuildPrefab(controller, avatar, handSword);
 
         AssetDatabase.SaveAssets();
         Debug.Log($"Setup Player Animation: {Clips.Length} clips imported (scale {ScaleFactor}), {ControllerPath} and {PrefabPath} built.");
@@ -307,10 +331,181 @@ public static class PlayerAnimationSetup
         t.hasFixedDuration = true;
     }
 
-    private static void BuildPrefab(AnimatorController controller, Avatar avatar)
+    /// <summary>Kept local pose of a holder or model from an earlier prefab.</summary>
+    private struct LocalPose
+    {
+        public Vector3 Position;
+        public Quaternion Rotation;
+        public Vector3 Scale;
+
+        public static LocalPose? Of(Transform t)
+        {
+            if (t == null)
+            {
+                return null;
+            }
+            return new LocalPose { Position = t.localPosition, Rotation = t.localRotation, Scale = t.localScale };
+        }
+
+        public void ApplyTo(Transform t)
+        {
+            t.localPosition = Position;
+            t.localRotation = Rotation;
+            t.localScale = Scale;
+        }
+    }
+
+    /// <summary>
+    /// Assets/Prefabs/Weapons/HandSword.prefab: an empty root (the grip) with Sword_001.fbx in it. Made once
+    /// if missing, never overwritten (its tuning lives there). Also Sword.asset's Hand Model, if empty.
+    /// </summary>
+    private static GameObject EnsureHandSword()
+    {
+        GameObject handSword = AssetDatabase.LoadAssetAtPath<GameObject>(HandSwordPath);
+        if (handSword == null)
+        {
+            var swordAsset = AssetDatabase.LoadAssetAtPath<GameObject>(SwordModelPath);
+            if (swordAsset == null)
+            {
+                Debug.LogError("Setup Player Animation: sword model not found: " + SwordModelPath + ". No sword in the hand.");
+                return null;
+            }
+            UnityEngine.SceneManagement.Scene previewScene = EditorSceneManager.NewPreviewScene();
+            var root = new GameObject("HandSword");
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, previewScene);
+            try
+            {
+                var sword = (GameObject)PrefabUtility.InstantiatePrefab(swordAsset, root.transform);
+                sword.name = "Sword";
+                sword.transform.localPosition = Vector3.zero;
+                sword.transform.localRotation = SwordStartRotation;
+                sword.transform.localScale = Vector3.one * SwordStartScale;
+                handSword = PrefabUtility.SaveAsPrefabAsset(root, HandSwordPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                EditorSceneManager.ClosePreviewScene(previewScene);
+            }
+        }
+
+        var swordData = AssetDatabase.LoadAssetAtPath<WeaponData>(SwordDataPath);
+        if (swordData != null && swordData.handModel == null && handSword != null)
+        {
+            swordData.handModel = handSword;
+            EditorUtility.SetDirty(swordData);
+        }
+        return handSword;
+    }
+
+    /// <summary>
+    /// A holder under <paramref name="bone"/>: the kept pose from an earlier run, else at the bone with world
+    /// scale 1 and the rig root's rotation (so the models' Level 1 values give a sensible start).
+    /// </summary>
+    private static Transform CreateHolder(string holderName, Transform bone, Transform root, LocalPose? kept)
+    {
+        var holder = new GameObject(holderName).transform;
+        holder.SetParent(bone, false);
+        if (kept.HasValue)
+        {
+            kept.Value.ApplyTo(holder);
+            return holder;
+        }
+        holder.rotation = root.rotation;
+        Vector3 boneScale = bone.lossyScale;
+        holder.localScale = new Vector3(SafeInverse(boneScale.x), SafeInverse(boneScale.y), SafeInverse(boneScale.z));
+        return holder;
+    }
+
+    private static float SafeInverse(float value)
+    {
+        return Mathf.Abs(value) > 1e-6f ? 1f / value : 1f;
+    }
+
+    private static Transform FindDeep(Transform parent, string childName)
+    {
+        foreach (Transform child in parent.GetComponentsInChildren<Transform>(true))
+        {
+            if (child.name == childName)
+            {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Weapon and Shield Holders under the hand bones, the shield, and HeldWeaponView on the root.</summary>
+    private static void BuildHeldItems(Transform root, Transform model, GameObject handSword,
+        LocalPose? oldWeaponHolder, LocalPose? oldShieldHolder, LocalPose? oldShield, string viewJson)
+    {
+        Transform rightHand = FindDeep(model, RightHandBone);
+        Transform leftHand = FindDeep(model, LeftHandBone);
+        if (rightHand == null || leftHand == null)
+        {
+            Debug.LogError($"Setup Player Animation: hand bone '{(rightHand == null ? RightHandBone : LeftHandBone)}' not found in the model. No sword or shield.");
+            return;
+        }
+
+        Transform weaponHolder = CreateHolder(WeaponHolderName, rightHand, root, oldWeaponHolder);
+        Transform shieldHolder = CreateHolder(ShieldHolderName, leftHand, root, oldShieldHolder);
+
+        var shieldAsset = AssetDatabase.LoadAssetAtPath<GameObject>(ShieldModelPath);
+        if (shieldAsset == null)
+        {
+            Debug.LogError("Setup Player Animation: shield model not found: " + ShieldModelPath + ". No shield.");
+        }
+        else
+        {
+            var shield = (GameObject)PrefabUtility.InstantiatePrefab(shieldAsset, shieldHolder);
+            shield.name = ShieldName;
+            if (oldShield.HasValue)
+            {
+                oldShield.Value.ApplyTo(shield.transform);
+            }
+            else
+            {
+                shield.transform.localPosition = Vector3.zero;
+                shield.transform.localRotation = ShieldStartRotation;
+                shield.transform.localScale = Vector3.one * ShieldStartScale;
+            }
+            // Only for looks: Shield.fbx is imported without colliders (Generate Colliders off); keep it that way.
+        }
+
+        HeldWeaponView view = root.gameObject.AddComponent<HeldWeaponView>();
+        if (viewJson != null)
+        {
+            EditorJsonUtility.FromJsonOverwrite(viewJson, view);
+        }
+        var serialized = new SerializedObject(view);
+        serialized.FindProperty("weaponHolder").objectReferenceValue = weaponHolder;
+        serialized.FindProperty("shieldHolder").objectReferenceValue = shieldHolder;
+        if (serialized.FindProperty("fallbackWeaponModel").objectReferenceValue == null)
+        {
+            serialized.FindProperty("fallbackWeaponModel").objectReferenceValue = handSword;
+        }
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static void BuildPrefab(AnimatorController controller, Avatar avatar, GameObject handSword)
     {
         // Keep the alignment and values from an earlier run.
         GameObject old = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+        LocalPose? oldWeaponHolder = null;
+        LocalPose? oldShieldHolder = null;
+        LocalPose? oldShield = null;
+        string viewJson = null;
+        if (old != null)
+        {
+            Transform oldShieldHolderT = FindDeep(old.transform, ShieldHolderName);
+            oldWeaponHolder = LocalPose.Of(FindDeep(old.transform, WeaponHolderName));
+            oldShieldHolder = LocalPose.Of(oldShieldHolderT);
+            oldShield = oldShieldHolderT != null ? LocalPose.Of(oldShieldHolderT.Find(ShieldName)) : null;
+            HeldWeaponView oldView = old.GetComponent<HeldWeaponView>();
+            if (oldView != null)
+            {
+                viewJson = EditorJsonUtility.ToJson(oldView);
+            }
+        }
         Vector3 rootPosition = DefaultRootPosition;
         Quaternion rootRotation = Quaternion.identity;
         Vector3 rootScale = Vector3.one;
@@ -377,6 +572,8 @@ public static class PlayerAnimationSetup
             var serialized = new SerializedObject(driver);
             serialized.FindProperty("animator").objectReferenceValue = animator;
             serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            BuildHeldItems(root.transform, model.transform, handSword, oldWeaponHolder, oldShieldHolder, oldShield, viewJson);
 
             PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
         }
