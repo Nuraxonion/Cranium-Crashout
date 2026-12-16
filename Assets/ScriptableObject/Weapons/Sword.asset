@@ -15,8 +15,8 @@ MonoBehaviour:
   itemName: Sword
   model: {fileID: 0}
   weaponName: Sword
-  damage: 20
-  attackRange: 1.2
-  attackCooldown: 0.6
+  damage: 25
+  attackRange: 1.4
+  attackCooldown: 0.7
   color: {r: 1, g: 1, b: 1, a: 1}
   handModel: {fileID: 790468435159006065, guid: 3a008446d9551604da00135c8b11fdd5, type: 3}

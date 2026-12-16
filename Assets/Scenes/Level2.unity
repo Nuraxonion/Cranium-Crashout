@@ -81241,7 +81241,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
   maxHealth: 100
-  coneAngle: 50
+  blockAngle: 65
   destroyOnDeath: 0
   destroyDelay: 3
   animator: {fileID: 0}
@@ -81268,6 +81268,11 @@ MonoBehaviour:
   comboResetTime: 1
   bufferAttackInput: 1
   inputBufferTime: 0.2
+  maxBlockEnergy: 40
+  blockDrainPerSecond: 8
+  blockRechargePerSecond: 10
+  blockRechargeDelay: 0.5
+  blockEmptyLock: 2
 --- !u!114 &1105582643
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -81369,8 +81374,8 @@ MonoBehaviour:
   movement: {fileID: 1105582635}
   respawnDelay: 1.5
   invulnerableSeconds: 5
-  fadeOutDuration: 0.5
-  fadeInDuration: 0.5
+  fadeOutDuration: 3
+  fadeInDuration: 3
   fadeColor: {r: 0, g: 0, b: 0, a: 1}
   headController: {fileID: 0}
   cameraRig: {fileID: 0}

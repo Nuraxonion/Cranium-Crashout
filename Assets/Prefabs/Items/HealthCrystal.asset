@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: HealthCrystal
   m_EditorClassIdentifier: Assembly-CSharp::HealthCrystal
   itemName: Health Crystal
-  icon: {fileID: 0}
   model: {fileID: 6573642330448028849, guid: 2e5dce099fff56a4b9093a922076cbc1, type: 3}
-  healAmount: 25
+  icon: {fileID: 0}
+  healAmount: 35
