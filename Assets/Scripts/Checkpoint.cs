@@ -13,7 +13,30 @@ public class Checkpoint : MonoBehaviour
     [Tooltip("Optional unique name the save system stores (e.g. \"Hall_2\"). Empty = the object's path in the Hierarchy, which changes if the object is renamed or moved.")]
     [SerializeField] private string checkpointId;
 
+    [Tooltip("Optional. The lantern that lights up once this checkpoint is reached. Empty = the first CheckpointLantern among this object's children (place CheckpointLantern.prefab as a child).")]
+    [SerializeField] private CheckpointLantern lantern;
+
     public int CheckPointLevel => checkPointLevel;
+
+    /// <summary>Reached in this playthrough of the level (its lantern is lit).</summary>
+    public bool IsActivated { get; private set; }
+
+    /// <summary>
+    /// Marks the checkpoint as reached and lights its lantern. Instant = no fade (after loading a save).
+    /// Called by <see cref="RespawnManager"/>; does nothing if it already is.
+    /// </summary>
+    public void SetActivated(bool instant)
+    {
+        if (IsActivated)
+        {
+            return;
+        }
+        IsActivated = true;
+        if (lantern != null)
+        {
+            lantern.TurnOn(instant);
+        }
+    }
 
     /// <summary>Identifies this checkpoint in save files: the Checkpoint Id field, or the Hierarchy path.</summary>
     public string Id => !string.IsNullOrWhiteSpace(checkpointId) ? checkpointId.Trim() : HierarchyPath(transform);
@@ -33,6 +56,10 @@ public class Checkpoint : MonoBehaviour
 
     void Awake()
     {
+        if (lantern == null)
+        {
+            lantern = GetComponentInChildren<CheckpointLantern>(true);
+        }
         if (respawnLocation == null)
         {
             Debug.LogWarning($"Checkpoint '{name}' has no Respawn Location assigned; the player will respawn at the checkpoint itself.", this);
