@@ -291,10 +291,10 @@ public class HeadController : MonoBehaviour
     /// <paramref name="force"/>: the impulse divided by the head's mass, plus the body's
     /// current velocity if <c>inheritBodyVelocity</c> is on. Used by the aim arc as well.
     /// </summary>
-    public Vector3 ComputeLaunchVelocity(Vector3 force)
+    public Vector3 ComputeLaunchVelocity(Vector3 force, bool inheritVelocity = true)
     {
         Vector3 velocity = force / body.mass;
-        if (inheritBodyVelocity && bodyController != null)
+        if (inheritVelocity && inheritBodyVelocity && bodyController != null)
         {
             velocity += bodyController.velocity;
         }

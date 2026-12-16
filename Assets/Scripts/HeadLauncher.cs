@@ -297,7 +297,9 @@ public class HeadLauncher : MonoBehaviour
         return new ProjectileProperties
         {
             initialPosition = headController.transform.position,
-            initialVelocity = headController.ComputeLaunchVelocity(LaunchImpulse(CurrentThrowMode, headBody.mass)),
+            initialVelocity = headController.ComputeLaunchVelocity(
+                LaunchImpulse(CurrentThrowMode, headBody.mass),
+                inheritVelocity: false),
             linearDamping = headBody.linearDamping,
             radius = headController.WorldRadius,
             collisionMask = headController.CollisionMask,
