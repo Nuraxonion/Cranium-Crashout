@@ -10,7 +10,12 @@ using UnityEngine;
 /// 1. Import settings of the 5 headless clips (Jakob's QuickRig exports): Scale Factor 12 (same as the
 ///    old static body), Generic rig, the avatar is made from the Idle file and shared by the others,
 ///    clips renamed (Idle, Walk, Attack, Block, UseHeal), Idle and Walk loop.
+///    The Block file is split into two clips: "Block" (the raise, frames 1-12) and "BlockHold" (the guard
+///    loop, frames 12-30, looping). The take's last frame is the rest pose again, so playing it whole made
+///    the block look like Idle after 2 s.
 /// 2. Assets/Characters/Player/Animation/PlayerAnimator.controller, rebuilt in place (keeps its GUID).
+///    Block: raise, then BlockHold loops for as long as Blocking is true; both leave only when it turns
+///    false. Walk uses Assets/Characters/Player/Walk2.anim if it exists (the 48-frame walk), else the FBX clip.
 /// 3. Assets/Resources/PlayerBodyRig.prefab: the headless body model with the Animator (root motion off)
 ///    and PlayerAnimator. PlayerItemsSetup puts it under Player > Body in every level at runtime.
 ///    Running the tool again keeps the prefab's alignment (position, rotation, scale of the root and
@@ -34,6 +39,16 @@ public static class PlayerAnimationSetup
         ("skeleton_Block_headless_animation_CCO.fbx", "Block", false),
         ("skeleton_useHeal_headless_animation_CCO.fbx", "UseHeal", false),
     };
+
+    // Block take (skeleton_Block_headless_animation_CCO.fbx, 24 fps, frames 1-48): raise 1-12, then a guard
+    // sway that repeats exactly (frame 12 = frame 30), then the guard is lowered back to the rest pose (43-48).
+    private const string BlockFile = "skeleton_Block_headless_animation_CCO.fbx";
+    private const float BlockRaiseEndFrame = 12f;
+    private const float BlockHoldStartFrame = 12f;
+    private const float BlockHoldEndFrame = 30f;
+
+    // Hand-made 48-frame walk (replaces the FBX walk clip in the Walk state if present).
+    private const string WalkOverridePath = ModelFolder + "/Walk2.anim";
 
     // Starting alignment under Player > Body (CharacterController: height 2, center 0, so the feet are at y -1).
     private static readonly Vector3 DefaultRootPosition = new Vector3(0f, -1f, 0f);
@@ -109,16 +124,47 @@ public static class PlayerAnimationSetup
             clips[i].name = i == 0 ? clipName : clipName + i;
             clips[i].loopTime = loop;
         }
+        if (path.EndsWith(BlockFile))
+        {
+            // Rebuilt every run from the take, so the split is always the same.
+            clips = BlockClips(importer);
+        }
         importer.clipAnimations = clips;
         importer.SaveAndReimport();
         return true;
     }
 
-    private static AnimationClip LoadClip(string file)
+    /// <summary>"Block" = the raise (not looping), "BlockHold" = the guard loop.</summary>
+    private static ModelImporterClipAnimation[] BlockClips(ModelImporter importer)
+    {
+        // defaultClipAnimations returns new objects on every call: one each.
+        ModelImporterClipAnimation[] raiseSource = importer.defaultClipAnimations;
+        ModelImporterClipAnimation[] holdSource = importer.defaultClipAnimations;
+        if (raiseSource.Length == 0)
+        {
+            return raiseSource;
+        }
+
+        ModelImporterClipAnimation raise = raiseSource[0];
+        raise.name = "Block";
+        raise.lastFrame = BlockRaiseEndFrame;
+        raise.loopTime = false;
+
+        ModelImporterClipAnimation hold = holdSource[0];
+        hold.name = "BlockHold";
+        hold.firstFrame = BlockHoldStartFrame;
+        hold.lastFrame = BlockHoldEndFrame;
+        hold.loopTime = true;
+
+        return new[] { raise, hold };
+    }
+
+    /// <summary>The clip named <paramref name="clipName"/> in the file, or its first clip if that's null.</summary>
+    private static AnimationClip LoadClip(string file, string clipName = null)
     {
         return AssetDatabase.LoadAllAssetsAtPath(ModelFolder + "/" + file)
             .OfType<AnimationClip>()
-            .FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+            .FirstOrDefault(c => !c.name.StartsWith("__preview__") && (clipName == null || c.name == clipName));
     }
 
     private static AnimatorController BuildController()
@@ -175,15 +221,40 @@ public static class PlayerAnimationSetup
         AnimatorState idle = AddState(sm, "Idle", "skeleton_Idle_headless_animation_CCO.fbx", new Vector3(300, 0));
         AnimatorState walk = AddState(sm, "Walk", "skeleton_Walk_headless_animation_CCO.fbx", new Vector3(300, 100));
         AnimatorState attack = AddState(sm, "Attack", "skeleton_Attack_headless_animation_CCO.fbx", new Vector3(600, -100));
-        AnimatorState block = AddState(sm, "Block", "skeleton_Block_headless_animation_CCO.fbx", new Vector3(600, 0));
+        AnimatorState block = AddState(sm, "Block", BlockFile, new Vector3(600, 0), "Block");
+        AnimatorState blockHold = AddState(sm, "BlockHold", BlockFile, new Vector3(850, 0), "BlockHold");
         AnimatorState useHeal = AddState(sm, "UseHeal", "skeleton_useHeal_headless_animation_CCO.fbx", new Vector3(600, 100));
-        if (idle == null || walk == null || attack == null || block == null || useHeal == null)
+        if (idle == null || walk == null || attack == null || block == null || blockHold == null || useHeal == null)
         {
             return null;
         }
         sm.defaultState = idle;
         walk.speedParameterActive = true;
         walk.speedParameter = "WalkSpeedMul";
+        AnimationClip walkOverride = AssetDatabase.LoadAssetAtPath<AnimationClip>(WalkOverridePath);
+        if (walkOverride != null)
+        {
+            walk.motion = walkOverride;
+        }
+
+        // Block while Blocking is true: raise once, then the guard loop for as long as it stays true;
+        // both leave only when Blocking turns false (released, attack, empty bar). Not an Any State
+        // transition: that would restart the raise from BlockHold every frame. Added first in each
+        // state, so the block wins over the other ways out, as the Any State transition did.
+        foreach (AnimatorState from in new[] { idle, walk, attack, useHeal })
+        {
+            AnimatorStateTransition toBlock = from.AddTransition(block);
+            Configure(toBlock, false, 0f, 0.1f);
+            toBlock.AddCondition(AnimatorConditionMode.If, 0f, "Blocking");
+        }
+        // The raise's last frame is the loop's first frame (frame 12), so no blend is needed.
+        Configure(block.AddTransition(blockHold), true, 1f, 0f);
+        foreach (AnimatorState from in new[] { block, blockHold })
+        {
+            AnimatorStateTransition fromBlock = from.AddTransition(idle);
+            Configure(fromBlock, false, 0f, 0.15f);
+            fromBlock.AddCondition(AnimatorConditionMode.IfNot, 0f, "Blocking");
+        }
 
         // Idle <-> Walk
         AnimatorStateTransition t1 = idle.AddTransition(walk);
@@ -203,15 +274,6 @@ public static class PlayerAnimationSetup
         }
         Configure(attack.AddTransition(idle), true, 0.9f, 0.1f);
 
-        // Block while the block button is held (the clip holds its last frame).
-        AnimatorStateTransition toBlock = sm.AddAnyStateTransition(block);
-        Configure(toBlock, false, 0f, 0.1f);
-        toBlock.canTransitionToSelf = false;
-        toBlock.AddCondition(AnimatorConditionMode.If, 0f, "Blocking");
-        AnimatorStateTransition fromBlock = block.AddTransition(idle);
-        Configure(fromBlock, false, 0f, 0.15f);
-        fromBlock.AddCondition(AnimatorConditionMode.IfNot, 0f, "Blocking");
-
         // Use a crystal.
         AnimatorStateTransition toUse = sm.AddAnyStateTransition(useHeal);
         Configure(toUse, false, 0f, 0.1f);
@@ -223,12 +285,12 @@ public static class PlayerAnimationSetup
         return controller;
     }
 
-    private static AnimatorState AddState(AnimatorStateMachine sm, string stateName, string file, Vector3 position)
+    private static AnimatorState AddState(AnimatorStateMachine sm, string stateName, string file, Vector3 position, string clipName = null)
     {
-        AnimationClip clip = LoadClip(file);
+        AnimationClip clip = LoadClip(file, clipName);
         if (clip == null)
         {
-            Debug.LogError("Setup Player Animation: no clip in " + ModelFolder + "/" + file + ".");
+            Debug.LogError("Setup Player Animation: no clip " + (clipName != null ? "'" + clipName + "' " : "") + "in " + ModelFolder + "/" + file + ".");
             return null;
         }
         AnimatorState state = sm.AddState(stateName, position);

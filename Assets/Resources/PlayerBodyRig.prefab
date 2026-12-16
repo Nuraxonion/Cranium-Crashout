@@ -45,7 +45,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 54d5951b59cf7e040a73ace1879ee452, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAnimator
-  animator: {fileID: 0}
+  animator: {fileID: 8264923930313685005}
   walkClipSpeed: 3
   maxWalkSpeedMul: 3
   speedDampTime: 0.08
@@ -126,5 +126,10 @@ PrefabInstance:
 --- !u!4 &2617370194024407671 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: d076417e40d94a449866dd22384ed2f6, type: 3}
+  m_PrefabInstance: {fileID: 2582952029432858012}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &8264923930313685005 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: d076417e40d94a449866dd22384ed2f6, type: 3}
   m_PrefabInstance: {fileID: 2582952029432858012}
   m_PrefabAsset: {fileID: 0}
