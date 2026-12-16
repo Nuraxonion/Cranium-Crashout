@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>
 /// Tools > Cranium Crashout > Setup Checkpoint Lantern
 ///
-/// Builds Assets/Prefabs/Checkpoint/CheckpointLantern.prefab: Dingle04's LanternCheckPoint.fbx ("Model"),
+/// Builds Assets/Prefabs/Checkpoint/CheckpointLantern.prefab: Dingle04's The Assets/Lantern/LanternCheckPoint.fbx ("Model"),
 /// a point light without shadows ("Light", at the middle of the lantern) and the CheckpointLantern
 /// component. Place the prefab as a child of a Checkpoint in the level; it is dark until the checkpoint
 /// is reached, then fades in green.
@@ -17,7 +17,9 @@ using UnityEngine;
 public static class CheckpointLanternSetup
 {
     private const string LogPrefix = "Setup Checkpoint Lantern: ";
-    private const string ModelPath = "Assets/The Assets/LanternCheckPoint.fbx";
+    // Found by GUID first (survives the file being moved or renamed), the path is the fallback.
+    private const string ModelGuid = "9153877b2c8c30449be796306863cba6";
+    private const string ModelPath = "Assets/The Assets/Lantern/LanternCheckPoint.fbx";
     private const string PrefabFolder = "Assets/Prefabs/Checkpoint";
     private const string PrefabPath = PrefabFolder + "/CheckpointLantern.prefab";
     private const string ModelName = "Model";
@@ -28,10 +30,10 @@ public static class CheckpointLanternSetup
     [MenuItem("Tools/Cranium Crashout/Setup Checkpoint Lantern")]
     public static void Setup()
     {
-        var modelAsset = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+        GameObject modelAsset = LoadModel();
         if (modelAsset == null)
         {
-            Debug.LogError(LogPrefix + "model not found: " + ModelPath);
+            Debug.LogError(LogPrefix + "model not found (GUID " + ModelGuid + ", path " + ModelPath + ").");
             return;
         }
         if (!AssetDatabase.IsValidFolder(PrefabFolder))
@@ -124,6 +126,14 @@ public static class CheckpointLanternSetup
         Debug.Log(LogPrefix + PrefabPath + " built" + (old != null ? " (tuning kept)." : ".") +
             " Place it as a child of a Checkpoint in the level.");
         Selection.activeObject = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+    }
+
+    // LanternCheckPoint.fbx by GUID, so moving it (as into The Assets/Lantern) doesn't break the tool.
+    private static GameObject LoadModel()
+    {
+        string path = AssetDatabase.GUIDToAssetPath(ModelGuid);
+        GameObject model = string.IsNullOrEmpty(path) ? null : AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        return model != null ? model : AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
     }
 
     private static void CopyPose(Transform from, Transform to)
