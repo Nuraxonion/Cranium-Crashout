@@ -408,7 +408,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
   maxHealth: 120
-  coneAngle: 70
+  blockAngle: 70
   destroyOnDeath: 1
   destroyDelay: 5
   animator: {fileID: 0}
@@ -497,8 +497,11 @@ MonoBehaviour:
   possibleWeapons:
   - {fileID: 11400000, guid: 8b4655542fc8e514d8a566448b270417, type: 2}
   - {fileID: 11400000, guid: e40bd4df06f700643bdd12f386a5e4bb, type: 2}
+  dropsItems: 1
   dropChance: 0.5
   groundOffset: 0.3
+  heldWeapon: {fileID: 11400000, guid: e40bd4df06f700643bdd12f386a5e4bb, type: 2}
+  heldWeaponModel: {fileID: 1980879697427524666}
 --- !u!1001 &1338843598185426737
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -559,5 +562,10 @@ PrefabInstance:
 --- !u!4 &1101189644235588245 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2151789391648239012, guid: 314ff8dcf32ef5546a8ddfc3470f2e0c, type: 3}
+  m_PrefabInstance: {fileID: 1338843598185426737}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &1980879697427524666 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 714375511988929291, guid: 314ff8dcf32ef5546a8ddfc3470f2e0c, type: 3}
   m_PrefabInstance: {fileID: 1338843598185426737}
   m_PrefabAsset: {fileID: 0}

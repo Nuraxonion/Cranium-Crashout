@@ -20,6 +20,11 @@ using UnityEngine;
 ///    renderers are switched off (not deleted). Every level's Swordsmen get it; no scene is edited.
 ///    Nested in the prefab rather than added at runtime: EnemyBase collects the renderers for the hit
 ///    flash and the wind-up pulse in Awake.
+/// 5. Sword: a "Weapon Holder" under the LEFT-hand bone (the Swordsman's attack clip swings the left
+///    arm) with Assets/Prefabs/Weapons/HandSword.prefab nested in it. It is part of the rig prefab, so the
+///    hit flash and wind-up pulse include it. Running the tool again keeps the holder's position,
+///    rotation and scale (tune it once on SwordsmanBodyRig.prefab). The Swordsman's WeaponDropper gets
+///    Held Weapon = Sword and Held Weapon Model = the holder, so a dropped Sword leaves the hand empty.
 /// </summary>
 public static class EnemyAnimationSetup
 {
@@ -32,6 +37,12 @@ public static class EnemyAnimationSetup
     private const string SwordsmanPrefabPath = "Assets/Prefabs/Enemies/Swordsman.prefab";
     private const string VisorName = "Visor";
     private const float ScaleFactor = 26f;
+
+    // Sword in the left hand (measured: the attack clip swings the left arm, the right barely moves).
+    private const string SwordHandBone = "QuickRigCharacter_LeftHand";
+    private const string WeaponHolderName = "Weapon Holder";
+    private const string HandSwordPath = "Assets/Prefabs/Weapons/HandSword.prefab";
+    private const string SwordDataPath = "Assets/ScriptableObject/Weapons/Sword.asset";
 
     // Clip name, keyword in the file name, loop.
     private static readonly (string clip, string keyword, bool loop)[] Clips =
@@ -284,8 +295,16 @@ public static class EnemyAnimationSetup
         Quaternion modelRotation = Quaternion.identity;
         Vector3 modelScale = Vector3.one;
         string driverJson = null;
+        Transform oldHolder = null;
         if (old != null)
         {
+            oldHolder = FindDeep(old.transform, WeaponHolderName);
+            // A holder from before the skeleton fix sits on the unused leftover skeleton: start it fresh.
+            if (oldHolder != null && FindSkinnedBone(old.transform, SwordHandBone) != oldHolder.parent)
+            {
+                Debug.Log(LogPrefix + "the old Weapon Holder was not on the skinned skeleton's '" + SwordHandBone + "'. It is reset to the start pose: tune it again.");
+                oldHolder = null;
+            }
             rootPosition = old.transform.localPosition;
             rootRotation = old.transform.localRotation;
             rootScale = old.transform.localScale;
@@ -338,6 +357,8 @@ public static class EnemyAnimationSetup
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
+            AddSword(root.transform, model.transform, oldHolder);
+
             // Same layer as the rest of the enemy (no colliders here, but keeps the hierarchy consistent).
             if (enemyLayer >= 0)
             {
@@ -364,6 +385,104 @@ public static class EnemyAnimationSetup
             Object.DestroyImmediate(root);
             EditorSceneManager.ClosePreviewScene(previewScene);
         }
+    }
+
+    /// <summary>
+    /// Weapon Holder under the left-hand bone with HandSword.prefab nested in it. Kept pose from an earlier
+    /// run, else at the bone with world scale 1 and the rig root's rotation (HandSword is sized for that).
+    /// </summary>
+    private static void AddSword(Transform root, Transform model, Transform oldHolder)
+    {
+        Transform hand = FindSkinnedBone(model, SwordHandBone);
+        if (hand == null)
+        {
+            Debug.LogError(LogPrefix + "hand bone '" + SwordHandBone + "' not found in the SkinnedMeshRenderer's bones. No sword.");
+            return;
+        }
+        var handSword = AssetDatabase.LoadAssetAtPath<GameObject>(HandSwordPath);
+        if (handSword == null)
+        {
+            Debug.LogError(LogPrefix + HandSwordPath + " not found (made by Setup Player Animation). No sword.");
+            return;
+        }
+
+        var holder = new GameObject(WeaponHolderName).transform;
+        holder.SetParent(hand, false);
+        if (oldHolder != null)
+        {
+            holder.localPosition = oldHolder.localPosition;
+            holder.localRotation = oldHolder.localRotation;
+            holder.localScale = oldHolder.localScale;
+        }
+        else
+        {
+            holder.rotation = root.rotation;
+            Vector3 s = hand.lossyScale;
+            holder.localScale = new Vector3(SafeInverse(s.x), SafeInverse(s.y), SafeInverse(s.z));
+        }
+
+        // Nested, so tuning HandSword's grip applies here too; the holder is the enemy's own alignment.
+        var sword = (GameObject)PrefabUtility.InstantiatePrefab(handSword, holder);
+        sword.name = handSword.name;
+    }
+
+    private static float SafeInverse(float value)
+    {
+        return Mathf.Abs(value) > 1e-6f ? 1f / value : 1f;
+    }
+
+    /// <summary>
+    /// The bone named <paramref name="boneName"/> from the SkinnedMeshRenderer's bones: the skeleton that
+    /// actually deforms the mesh and is animated. Johanna's model has two skeletons
+    /// (QuickRigCharacter_Reference, an unanimated leftover, and QuickRigCharacter_Reference1, the skinned
+    /// one) with the same bone names, so a plain search by name can pick the wrong one.
+    /// </summary>
+    private static Transform FindSkinnedBone(Transform model, string boneName)
+    {
+        SkinnedMeshRenderer skinned = model.GetComponentInChildren<SkinnedMeshRenderer>(true);
+        if (skinned == null)
+        {
+            return null;
+        }
+        foreach (Transform bone in skinned.bones)
+        {
+            if (bone != null && bone.name == boneName)
+            {
+                return bone;
+            }
+        }
+        // A bone without skin weights may be missing from the array: search below the skinned root bone.
+        return skinned.rootBone != null ? FindDeep(skinned.rootBone, boneName) : null;
+    }
+
+    private static Transform FindDeep(Transform parent, string childName)
+    {
+        foreach (Transform child in parent.GetComponentsInChildren<Transform>(true))
+        {
+            if (child.name == childName)
+            {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Swordsman's WeaponDropper: Held Weapon = Sword, Held Weapon Model = the Weapon Holder.</summary>
+    private static void LinkHeldWeapon(GameObject contents)
+    {
+        WeaponDropper dropper = contents.GetComponent<WeaponDropper>();
+        Transform holder = FindDeep(contents.transform, WeaponHolderName);
+        var swordData = AssetDatabase.LoadAssetAtPath<WeaponData>(SwordDataPath);
+        if (dropper == null || holder == null || swordData == null)
+        {
+            Debug.LogWarning(LogPrefix + "Held weapon not linked on the WeaponDropper (" +
+                (dropper == null ? "no WeaponDropper" : holder == null ? "no Weapon Holder" : "no " + SwordDataPath) + ").");
+            return;
+        }
+        var serialized = new SerializedObject(dropper);
+        serialized.FindProperty("heldWeapon").objectReferenceValue = swordData;
+        serialized.FindProperty("heldWeaponModel").objectReferenceValue = holder.gameObject;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
     }
 
     private static bool NestIntoSwordsman()
@@ -396,6 +515,8 @@ public static class EnemyAnimationSetup
             {
                 visorRenderer.enabled = false;
             }
+
+            LinkHeldWeapon(contents);
 
             PrefabUtility.SaveAsPrefabAsset(contents, SwordsmanPrefabPath);
             return true;

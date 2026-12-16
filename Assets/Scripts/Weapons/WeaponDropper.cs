@@ -12,6 +12,12 @@ public class WeaponDropper : MonoBehaviour
     [Range(0f, 1f)] public float dropChance = 0.5f; // 0.5 = 50% chance
     public float groundOffset = 0.3f;    // the weapon lies this high above the ground (m)
 
+    [Header("Held weapon (optional)")]
+    [Tooltip("The weapon this enemy visibly holds (Swordsman: Sword, set by Setup Enemy Animation). If exactly this weapon drops, Held Weapon Model is hidden, so it looks like it fell out of the hand.")]
+    public WeaponData heldWeapon;
+    [Tooltip("The object to hide on that drop (Swordsman: the Weapon Holder in the left hand).")]
+    public GameObject heldWeaponModel;
+
     Health health;
 
     void Awake()
@@ -70,6 +76,11 @@ public class WeaponDropper : MonoBehaviour
             if (pick == 0)
             {
                 WeaponPickup.Spawn(pickupPrefab, w, DropPosition());
+                // The held sword "falls out": the dead enemy's hand is empty.
+                if (heldWeaponModel != null && w == heldWeapon)
+                {
+                    heldWeaponModel.SetActive(false);
+                }
                 return;
             }
             pick--;
