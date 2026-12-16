@@ -210,7 +210,8 @@ public class ControlsLayoutOverlay : MonoBehaviour
 
     private void AddEntry(RectTransform grid, InputAction action, string group, string label)
     {
-        if (grid == null)
+        // Switched off for this device (GameFeatures, e.g. head recall on the gamepad): not shown.
+        if (grid == null || GameFeatures.IsBindingHidden(action.name, group))
         {
             return;
         }

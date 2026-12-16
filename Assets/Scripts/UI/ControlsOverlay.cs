@@ -143,7 +143,7 @@ public class ControlsOverlay : MonoBehaviour
                 Entry("Block", Label(GameInput.Block, group), key, hold: true),
                 ThrowEntry(group, key),
                 ThrowStrengthEntry(group, key),
-                Entry("Respawn head", Label(GameInput.RespawnHead, group), key),
+                // "Respawn head" (R) is left out of this hint on purpose; it still works on the keyboard.
                 Entry("Use item", Label(GameInput.UseItem, group), key),
                 Entry("Interact", Label(GameInput.Interact, group), key),
             },
