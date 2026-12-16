@@ -20,8 +20,50 @@ public class PlayerCombat : MonoBehaviour
     [Tooltip("How long before the cooldown ends a click is still remembered (s).")]
     public float inputBufferTime = 0.2f;
 
+    [Header("Block")]
+    [Tooltip("Block energy when full (units). Blocking drains it; when it runs empty the block turns off and is locked. The block angle is on Health (Block Angle).")]
+    [Min(0.01f)] public float maxBlockEnergy = 30f;
+    [Tooltip("Energy lost per second while blocking (units/s). 30 / 10 = 3 s of blocking from full. Blocked hits cost nothing extra.")]
+    [Min(0f)] public float blockDrainPerSecond = 10f;
+    [Tooltip("Energy regained per second once recharging (units/s), up to Max Block Energy.")]
+    [Min(0f)] public float blockRechargePerSecond = 10f;
+    [Tooltip("Seconds after the block is released (or the bar runs empty) before recharging starts. Blocking again stops the recharge; releasing restarts this delay.")]
+    [Min(0f)] public float blockRechargeDelay = 0.5f;
+    [Tooltip("Seconds the block stays locked after the bar ran empty. Recharging already runs during the lock (after its delay). After the lock, block has to be pressed again.")]
+    [Min(0f)] public float blockEmptyLock = 2f;
+
     // Never attack faster than the delayed hit check, so swings and hits stay in step.
     public const float MinAttackCooldown = HitDelay;
+
+    // ---- Block state, for a HUD bar later ----
+
+    /// <summary>Current block energy (units, 0..MaxBlockEnergy).</summary>
+    public float BlockEnergy { get; private set; }
+    /// <summary>Block energy when full (units).</summary>
+    public float MaxBlockEnergy => maxBlockEnergy;
+    /// <summary>Block energy as 0..1.</summary>
+    public float BlockEnergy01 => maxBlockEnergy > 0f ? Mathf.Clamp01(BlockEnergy / maxBlockEnergy) : 0f;
+    /// <summary>True while the player is actually blocking.</summary>
+    public bool IsBlocking { get; private set; }
+    /// <summary>True during the lock after the bar ran empty.</summary>
+    public bool IsBlockLocked => Time.time < blockLockedUntil;
+    /// <summary>Seconds left of the lock after the bar ran empty (0 when not locked).</summary>
+    public float BlockLockRemaining => Mathf.Max(0f, blockLockedUntil - Time.time);
+    /// <summary>True from an attack click until that attack has fully finished; no block and no new attack (except the buffered one) meanwhile.</summary>
+    public bool IsAttacking => Time.time < nextAttackTime;
+
+    /// <summary>Raised when the block energy changes: (current, max).</summary>
+    public event System.Action<float, float> BlockEnergyChanged;
+    /// <summary>Raised when blocking starts (true) or ends (false).</summary>
+    public event System.Action<bool> BlockStateChanged;
+    /// <summary>Raised when the empty-bar lock starts (true) or ends (false).</summary>
+    public event System.Action<bool> BlockLockChanged;
+
+    float blockLockedUntil = float.NegativeInfinity;
+    float blockRechargeStartTime = float.NegativeInfinity; // recharge runs from this Time.time on (while not blocking)
+    bool blockNeedsNewPress; // a held block button doesn't count until released / pressed again
+    bool blockLockReported;  // BlockLockChanged(true) was raised and its end not yet
+    bool wasDead;
 
     float nextAttackTime = 0f;
     bool attackQueued;  // a buffered click waiting for the cooldown to end
@@ -47,6 +89,7 @@ public class PlayerCombat : MonoBehaviour
     {
         headLauncher = GetComponent<HeadLauncher>();
         health = GetComponent<Health>();
+        BlockEnergy = maxBlockEnergy;
         if (health != null)
         {
             health.OnBlocked += HandleBlocked;
@@ -74,8 +117,16 @@ public class PlayerCombat : MonoBehaviour
 
     void Update()
     {
+        bool dead = health != null && health.IsDead;
+        // Attack first: an attack started this frame turns the block off in the same frame.
+        UpdateAttack(dead);
+        UpdateBlock(dead);
+    }
+
+    void UpdateAttack(bool dead)
+    {
         // dead players can't attack until they respawn
-        if (health != null && health.IsDead)
+        if (dead)
         {
             attackQueued = false;
             return;
@@ -115,9 +166,134 @@ public class PlayerCombat : MonoBehaviour
         }
     }
 
+    // Block rules:
+    // - No block while an attack runs (IsAttacking). A block pressed during the swing starts after it, if still held.
+    // - Energy drains while blocking. Empty: block off, locked for blockEmptyLock, then a new press is needed.
+    // - Recharge starts blockRechargeDelay after the block ends (released, attack, empty) and stops while blocking.
+    void UpdateBlock(bool dead)
+    {
+        float now = Time.time;
+
+        if (wasDead && !dead)
+        {
+            // Respawned: full bar, no lock, no leftover "press again".
+            wasDead = false;
+            blockLockedUntil = float.NegativeInfinity;
+            blockNeedsNewPress = false;
+            blockRechargeStartTime = float.NegativeInfinity;
+            SetBlockEnergy(maxBlockEnergy);
+        }
+
+        // The empty-bar lock ending (for the HUD bar). Also checked while dead, so it doesn't stay grey.
+        if (blockLockReported && !IsBlockLocked)
+        {
+            blockLockReported = false;
+            BlockLockChanged?.Invoke(false);
+        }
+
+        if (dead)
+        {
+            wasDead = true;
+            StopBlocking(now);
+            return;
+        }
+
+        bool held = GameInput.Block.IsPressed();
+        bool pressed = GameInput.Block.WasPressedThisFrame();
+
+        // A release or a fresh press clears "press again", but not during the lock: after the
+        // lock the block needs a press made after it ended.
+        if (!IsBlockLocked && (!held || pressed))
+        {
+            blockNeedsNewPress = false;
+        }
+
+        bool canBlock = held && !blockNeedsNewPress && !IsBlockLocked && !IsAttacking && BlockEnergy > 0f;
+
+        if (canBlock)
+        {
+            StartBlocking();
+            SetBlockEnergy(BlockEnergy - blockDrainPerSecond * Time.deltaTime);
+            if (BlockEnergy <= 0f)
+            {
+                // Empty: off, locked, and only a new press (after the lock) blocks again.
+                StopBlocking(now);
+                blockNeedsNewPress = true;
+                blockLockedUntil = now + blockEmptyLock;
+                if (blockEmptyLock > 0f)
+                {
+                    blockLockReported = true;
+                    BlockLockChanged?.Invoke(true);
+                }
+            }
+            return;
+        }
+
+        StopBlocking(now);
+
+        // Max Block Energy lowered in Play mode: never stay above it.
+        if (BlockEnergy > maxBlockEnergy)
+        {
+            SetBlockEnergy(maxBlockEnergy);
+        }
+        if (now >= blockRechargeStartTime && BlockEnergy < maxBlockEnergy)
+        {
+            SetBlockEnergy(Mathf.Min(maxBlockEnergy, BlockEnergy + blockRechargePerSecond * Time.deltaTime));
+        }
+    }
+
+    void StartBlocking()
+    {
+        if (IsBlocking)
+        {
+            return;
+        }
+        IsBlocking = true;
+        if (health != null)
+        {
+            health.Blocking();
+        }
+        BlockStateChanged?.Invoke(true);
+    }
+
+    // Ends a running block and restarts the recharge delay. Does nothing if not blocking.
+    void StopBlocking(float now)
+    {
+        if (!IsBlocking)
+        {
+            return;
+        }
+        IsBlocking = false;
+        if (health != null)
+        {
+            health.NotBlocking();
+        }
+        blockRechargeStartTime = now + blockRechargeDelay;
+        BlockStateChanged?.Invoke(false);
+    }
+
+    void SetBlockEnergy(float value)
+    {
+        value = Mathf.Max(0f, value);
+        if (value == BlockEnergy)
+        {
+            return;
+        }
+        BlockEnergy = value;
+        BlockEnergyChanged?.Invoke(BlockEnergy, maxBlockEnergy);
+    }
+
     void StartAttack()
     {
         attackQueued = false;
+
+        // Attack beats block: a block held now turns off (UpdateBlock, same frame) and stays off
+        // until the button is released or pressed again.
+        if (GameInput.Block.IsPressed())
+        {
+            blockNeedsNewPress = true;
+        }
+
         Attack();
         // attack speed buff shortens the cooldown, never below the hit delay
         float speed = BuffMultiplier(BuffType.AttackSpeed);

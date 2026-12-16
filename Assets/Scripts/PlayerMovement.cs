@@ -85,11 +85,12 @@ public class PlayerMovement : MonoBehaviour
         if (_camera)
             worldDirection = Quaternion.Euler(0f, _camera.transform.eulerAngles.y, 0f) * input;
 
-        // Read once, used for both the block itself (CheckInput) and the facing (ApplyRotation).
-        bool blockHeld = _health != null && !isDead && GameInput.Block.IsPressed();
+        // The block itself is run by PlayerCombat (energy, lock, attack rules); here only the facing
+        // follows it, so the body doesn't turn when a held block is refused.
+        bool blocking = _health != null && !isDead && _health.IsBlocking;
 
-        if (!isDead) ApplyRotation(worldDirection, isMoving, blockHeld);
-        CheckInput(worldDirection,blockHeld);
+        if (!isDead) ApplyRotation(worldDirection, isMoving, blocking);
+        CheckInput(worldDirection);
         
         // Apply movement after all calculations
         _characterController.Move((_moveDirection + _knockback) * Time.deltaTime);
@@ -97,7 +98,7 @@ public class PlayerMovement : MonoBehaviour
 
       
     }
-private void CheckInput(Vector3 input, bool blockHeld)
+private void CheckInput(Vector3 input)
     {
 
         // A dead player can't move or jump; gravity below still applies.
@@ -135,13 +136,6 @@ private void CheckInput(Vector3 input, bool blockHeld)
         {
             _moveDirection.y -= gravity * Time.deltaTime;
         }
-
-        if (!_health) return;
-        if (blockHeld)
-        {
-            _health.Blocking();
-        }
-        else _health.NotBlocking();
     }
 
     /// <summary>
@@ -163,7 +157,7 @@ private void CheckInput(Vector3 input, bool blockHeld)
     /// </summary>
     /// <param name="worldDirection">Camera-relative move direction (zero when not moving).</param>
     /// <param name="isMoving">True if the input is outside the deadzone.</param>
-    /// <param name="blockHeld">True while the block input is held.</param>
+    /// <param name="blockHeld">True while the player is actually blocking (Health.IsBlocking).</param>
     private void ApplyRotation(Vector3 worldDirection, bool isMoving, bool blockHeld)
     {
         if (!_camera) return;

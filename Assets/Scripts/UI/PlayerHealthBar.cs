@@ -12,10 +12,15 @@ using UnityEngine;
 /// Disabling this component hides the bar; deactivating its GameObject (e.g. the player) does not.
 /// Destroying the component destroys the bar. Menus have no player, so no bar; the loading
 /// screen fade is drawn above it.
+///
+/// It also creates the block energy bar (Assets/Resources/UI/BlockBar.prefab, built by Tools >
+/// Cranium Crashout > Setup Block Bar) and binds it to the player's PlayerCombat. Both bars are
+/// shown, hidden and destroyed together.
 /// </summary>
 public class PlayerHealthBar : MonoBehaviour
 {
     private const string PrefabResource = "UI/BoneHealthBar"; // Assets/Resources/UI/BoneHealthBar.prefab
+    private const string BlockBarResource = "UI/BlockBar";    // Assets/Resources/UI/BlockBar.prefab
 
     [Header("Source")]
     [Tooltip("The player's Health. Empty = the Health on the object tagged \"Player\".")]
@@ -30,6 +35,7 @@ public class PlayerHealthBar : MonoBehaviour
     [SerializeField] private int sortingOrder = 10;
 
     private BoneHealthBarView view; // the created bar
+    private BlockBarView blockBar;  // the created block energy bar
     private Health subscribedTo;
     private float targetFraction = 1f;
     private float shownFraction = 1f;
@@ -39,6 +45,8 @@ public class PlayerHealthBar : MonoBehaviour
 
     private void Awake()
     {
+        CreateBlockBar();
+
         BoneHealthBarView prefab = Resources.Load<BoneHealthBarView>(PrefabResource);
         if (prefab == null)
         {
@@ -54,14 +62,40 @@ public class PlayerHealthBar : MonoBehaviour
         }
     }
 
+    private void CreateBlockBar()
+    {
+        BlockBarView prefab = Resources.Load<BlockBarView>(BlockBarResource);
+        if (prefab == null)
+        {
+            Debug.LogWarning("PlayerHealthBar: no Resources/" + BlockBarResource + ".prefab. Run Tools > Cranium Crashout > Setup Block Bar. No block bar is shown.", this);
+            return;
+        }
+        blockBar = Instantiate(prefab);
+        blockBar.name = "BlockBar (runtime UI)";
+        Canvas canvas = blockBar.GetComponent<Canvas>();
+        if (canvas != null)
+        {
+            canvas.sortingOrder = sortingOrder;
+        }
+    }
+
+    private void SetBarsVisible(bool visible)
+    {
+        if (view != null)
+        {
+            view.gameObject.SetActive(visible);
+        }
+        if (blockBar != null)
+        {
+            blockBar.gameObject.SetActive(visible);
+        }
+    }
+
     private void OnEnable()
     {
         // On the very first enable the tag lookup hasn't run yet (that's in Start).
         Subscribe();
-        if (view != null)
-        {
-            view.gameObject.SetActive(true);
-        }
+        SetBarsVisible(true);
     }
 
     private void Start()
@@ -91,6 +125,17 @@ public class PlayerHealthBar : MonoBehaviour
         {
             view.SetFractionInstant(shownFraction);
         }
+
+        // The block bar follows the PlayerCombat on the same player as the Health.
+        if (blockBar != null)
+        {
+            PlayerCombat combat = health != null ? health.GetComponent<PlayerCombat>() : null;
+            if (combat == null)
+            {
+                Debug.LogWarning(name + ": PlayerHealthBar found no PlayerCombat next to the player's Health. The block bar stays full.", this);
+            }
+            blockBar.Bind(combat);
+        }
     }
 
     private void OnDisable()
@@ -99,9 +144,9 @@ public class PlayerHealthBar : MonoBehaviour
 
         // Component switched off on purpose (its GameObject is still active): hide the bar.
         // GameObject deactivated (e.g. the player): keep showing the last value.
-        if (view != null && gameObject.activeInHierarchy)
+        if (gameObject.activeInHierarchy)
         {
-            view.gameObject.SetActive(false);
+            SetBarsVisible(false);
         }
     }
 
@@ -111,6 +156,10 @@ public class PlayerHealthBar : MonoBehaviour
         if (view != null)
         {
             Destroy(view.gameObject);
+        }
+        if (blockBar != null)
+        {
+            Destroy(blockBar.gameObject);
         }
     }
 
