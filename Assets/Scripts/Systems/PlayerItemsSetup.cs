@@ -12,6 +12,7 @@ using UnityEngine.SceneManagement;
 /// - a "ConsumablePickupTrigger" child on Body (trigger capsule + ConsumablePickup)
 /// - HeadKnockoff on the player root (head comes off after a lot of damage in a short time), with the values below
 /// - the animated body (Resources/PlayerBodyRig.prefab) under Body; the old static body mesh is hidden, not deleted
+/// - ShadowLightManager on the player root: only the lights closest to the camera cast shadows (values below)
 /// </summary>
 public class PlayerItemsSetup : MonoBehaviour
 {
@@ -44,6 +45,10 @@ public class PlayerItemsSetup : MonoBehaviour
     [Header("Animated body")]
     [Tooltip("Put the animated body (Assets/Resources/PlayerBodyRig.prefab) under Body and hide the old static body mesh. Its alignment is set on that prefab, once for all levels.")]
     [SerializeField] private bool addAnimatedBody = true;
+
+    [Header("Shadowed lights")]
+    [Tooltip("Add ShadowLightManager to the player: only the lights closest to the camera cast shadows (fits URP's shadow atlas). Applied live, also while playing.")]
+    [SerializeField] private ShadowLightSettings shadowLights = new ShadowLightSettings();
 
     private GameObject setUpPlayer;
     private float nextFindTime;
@@ -95,6 +100,11 @@ public class PlayerItemsSetup : MonoBehaviour
         if (addHeadKnockoff && player.GetComponent<HeadKnockoff>() == null && player.GetComponent<Health>() != null)
         {
             player.AddComponent<HeadKnockoff>().Settings = headKnockoff;
+        }
+
+        if (player.GetComponent<ShadowLightManager>() == null)
+        {
+            player.AddComponent<ShadowLightManager>().Settings = shadowLights;
         }
 
         PlayerWeapon weapon = player.GetComponentInChildren<PlayerWeapon>(true);
