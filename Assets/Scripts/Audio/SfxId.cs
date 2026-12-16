@@ -8,7 +8,7 @@ public enum SfxId
     Attack,      // player swing (every combo step)
     Block,       // player blocked an enemy hit
     Checkpoint,  // a new checkpoint was reached
-    Crystal,     // a buff crystal was picked up
+    Crystal,     // a buff crystal was used (not on pickup)
     Door,        // a door opens or closes, and the fake door bites
     EnemyDeath,  // any enemy dies
     Spikes,      // a spike trap pops out

@@ -60,6 +60,7 @@ public class ConsumableManager : MonoBehaviour
 
         ConsumableData used = heldItem;
         heldItem.Use(ItemUser);
+        GameSfx.Play(SfxId.Crystal, ItemUser.transform.position); // sound on use, not on pickup
         heldItem = null;
         if (heldModel != null) Destroy(heldModel);
         ItemUsed?.Invoke(used);
