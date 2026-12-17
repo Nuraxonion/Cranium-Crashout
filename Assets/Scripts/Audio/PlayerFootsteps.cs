@@ -5,6 +5,7 @@ using UnityEngine;
 /// (Assets/Resources/SfxLibrary.asset) while PlayerMovement says the player walks on the ground,
 /// and stops when they stand still, fall or the game is paused.
 /// PlayerMovement adds this component by itself, nothing to set up.
+/// Switched off for now (GameFeatures.FootstepsEnabled = false): not added, and silent if it is there anyway.
 /// </summary>
 public class PlayerFootsteps : MonoBehaviour
 {
@@ -23,7 +24,7 @@ public class PlayerFootsteps : MonoBehaviour
 
     private void Update()
     {
-        bool shouldPlay = _walking && !PauseController.IsPausedNow;
+        bool shouldPlay = GameFeatures.FootstepsEnabled && _walking && !PauseController.IsPausedNow;
 
         if (shouldPlay)
         {

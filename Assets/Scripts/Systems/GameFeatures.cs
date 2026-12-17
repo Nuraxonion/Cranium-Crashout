@@ -14,6 +14,12 @@
 ///   the rebind conflict check ignores it, so Y is free for other actions. The Y binding stays in
 ///   InputSystem_Actions, so saved rebinds survive.
 /// - To bring it back: set <see cref="HeadRecallOnGamepad"/> to true.
+///
+/// Player footsteps in gameplay (off for now, until there is a better clip):
+/// - Off: PlayerMovement doesn't add PlayerFootsteps, and a PlayerFootsteps already on the player stays
+///   silent. The Footstep clip (Assets/Audio/SFX/walkingingame.mp3) and its SfxLibrary entry stay, so a
+///   new clip can be dropped in. The Memory cutscene footsteps (their own AudioSource) are not affected.
+/// - To bring it back: set <see cref="FootstepsEnabled"/> to true.
 /// </summary>
 public static class GameFeatures
 {
@@ -22,6 +28,9 @@ public static class GameFeatures
 
     /// <summary>Gamepad (Y) can recall the head. Keyboard R always can.</summary>
     public static readonly bool HeadRecallOnGamepad = false;
+
+    /// <summary>The player's walking sound in gameplay (PlayerFootsteps).</summary>
+    public static readonly bool FootstepsEnabled = false;
 
     private const string JumpAction = "Jump";
     private const string RespawnHeadAction = "RespawnHead";

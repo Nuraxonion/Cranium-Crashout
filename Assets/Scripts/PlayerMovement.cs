@@ -69,8 +69,9 @@ public class PlayerMovement : MonoBehaviour
         Cursor.visible = false;
         _health = GetComponent<Health>();
         _headLauncher = GetComponent<HeadLauncher>();
+        // Footsteps are switched off for now (GameFeatures.FootstepsEnabled): not added at all then.
         _footsteps = GetComponent<PlayerFootsteps>();
-        if (_footsteps == null) _footsteps = gameObject.AddComponent<PlayerFootsteps>();
+        if (_footsteps == null && GameFeatures.FootstepsEnabled) _footsteps = gameObject.AddComponent<PlayerFootsteps>();
     }
 
     void Update()
