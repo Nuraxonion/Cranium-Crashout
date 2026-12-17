@@ -221,8 +221,10 @@ public class PressurePlate : MonoBehaviour
 
     private void PlaySound()
     {
+        // No own AudioSource set up: use the shared plate sound from the SfxLibrary.
         if (audioSource == null)
         {
+            GameSfx.Play(SfxId.PressurePlate, transform.position);
             return;
         }
         if (activatedClip != null)

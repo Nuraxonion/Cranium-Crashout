@@ -45,6 +45,7 @@ public class PlayerMovement : MonoBehaviour
     private PlayerCombat _playerCombat; // optional: during an attack, the body faces the camera
 
     private bool _canMove = true;
+    private PlayerFootsteps _footsteps; // walking sound, added on Start if missing
 
     void Awake()
     {
@@ -68,6 +69,8 @@ public class PlayerMovement : MonoBehaviour
         Cursor.visible = false;
         _health = GetComponent<Health>();
         _headLauncher = GetComponent<HeadLauncher>();
+        _footsteps = GetComponent<PlayerFootsteps>();
+        if (_footsteps == null) _footsteps = gameObject.AddComponent<PlayerFootsteps>();
     }
 
     void Update()
@@ -114,6 +117,12 @@ private void CheckInput(Vector3 input, bool blockHeld)
         if (grounded)
         {
             lastGroundedTime = Time.time;
+        }
+
+        // Footsteps: on the ground and actually moving.
+        if (_footsteps != null)
+        {
+            _footsteps.SetWalking(grounded && speed > 0.01f && input.magnitude > moveDeadzone);
         }
 
         // Coyote time: a jump still counts shortly after walking off a ledge. Clearing

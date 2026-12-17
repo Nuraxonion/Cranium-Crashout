@@ -30,6 +30,8 @@ public static class SfxLibrarySetup
         { SfxId.EnemyDeath, "enemydeath" },
         { SfxId.Spikes, "spikes" },
         { SfxId.EnemySwing, "swinging sword" },
+        { SfxId.Footstep, "walkingingame" },
+        { SfxId.PressurePlate, "plate" },
     };
 
     [MenuItem("Tools/Cranium Crashout/Setup SFX Library")]
@@ -141,6 +143,12 @@ public static class SfxLibrarySetup
                 break;
             case SfxId.EnemySwing:
                 e.volume = 0.8f; e.pitchVariation = 0.08f; e.spatial = true; e.maxDistance = 20f;
+                break;
+            case SfxId.Footstep:
+                e.volume = 0.5f; e.pitchVariation = 0.05f;
+                break;
+            case SfxId.PressurePlate:
+                e.volume = 0.9f; e.pitchVariation = 0.05f; e.spatial = true; e.maxDistance = 20f;
                 break;
         }
         return e;

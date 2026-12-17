@@ -85,3 +85,21 @@ MonoBehaviour:
     maxDistance: 20
     minInterval: 0
     skipStart: 0
+  - id: 8
+    clip: {fileID: 8300000, guid: 872fa677779c4c59a913b9936a0d3710, type: 3}
+    volume: 0.5
+    pitchVariation: 0.05
+    spatial: 0
+    minDistance: 2
+    maxDistance: 25
+    minInterval: 0
+    skipStart: 0
+  - id: 9
+    clip: {fileID: 8300000, guid: 99e588dbbc244e2ea71926af134bbbf9, type: 3}
+    volume: 0.9
+    pitchVariation: 0.05
+    spatial: 1
+    minDistance: 2
+    maxDistance: 20
+    minInterval: 0
+    skipStart: 0

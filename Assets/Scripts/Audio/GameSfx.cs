@@ -83,6 +83,9 @@ public static class GameSfx
     /// <summary>Plays the sound once, without a position (for 2D sounds).</summary>
     public static void Play(SfxId id) => Play(id, Vector3.zero);
 
+    /// <summary>The library entry for this sound (clip and settings), or null. For looped sounds such as footsteps.</summary>
+    public static SfxLibrary.Entry Entry(SfxId id) => GetEntry(id);
+
     private static SfxLibrary.Entry GetEntry(SfxId id)
     {
         if (!triedLoading)
