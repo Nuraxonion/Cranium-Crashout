@@ -12,5 +12,7 @@ public enum SfxId
     Door,        // a door opens or closes, and the fake door bites
     EnemyDeath,  // any enemy dies
     Spikes,      // a spike trap pops out
-    EnemySwing   // the Swordsman's melee swing
+    EnemySwing,  // the Swordsman's melee swing
+    Footstep,    // player walking (looped while moving, see PlayerFootsteps)
+    PressurePlate // a pressure plate gets pressed
 }
