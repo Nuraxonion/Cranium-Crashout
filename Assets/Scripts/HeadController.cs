@@ -47,6 +47,25 @@ public class HeadController : MonoBehaviour
     [Tooltip("Angular damping of a dropped head after its first ground contact, so it doesn't keep spinning or rolling.")]
     [SerializeField, Min(0f)] private float dropSettleAngularDamping = 10f;
 
+    [Header("Rolling (after landing)")]
+    [Tooltip("Seconds a landed head (thrown or knocked off, not a Drop) rolls freely before it starts to slow down.")]
+    [SerializeField, Min(0f)] private float rollFreeTime = 0.25f;
+
+    [Tooltip("Seconds over which the damping rises from the Rigidbody's own values to the Rest values below, so the roll slows down smoothly.")]
+    [SerializeField, Min(0f)] private float rollSettleTime = 1.5f;
+
+    [Tooltip("Linear damping of a landed head at the end of the ramp (stays until it is picked up or thrown again).")]
+    [SerializeField, Min(0f)] private float restLinearDamping = 2f;
+
+    [Tooltip("Angular damping of a landed head at the end of the ramp (stays until it is picked up or thrown again).")]
+    [SerializeField, Min(0f)] private float restAngularDamping = 6f;
+
+    [Tooltip("Below this speed (m/s) a landed head that is slowing down is stopped completely, so it doesn't creep forever.")]
+    [SerializeField, Min(0f)] private float restSpeed = 0.05f;
+
+    [Tooltip("Below this spin (rad/s) a landed head that is slowing down is stopped completely.")]
+    [SerializeField, Min(0f)] private float restAngularSpeed = 0.5f;
+
     [Header("Landing")]
     [Tooltip("A detached head counts as landed on its first contact with ground: a surface whose normal points up at least this much (0..1, 0.5 = up to 60 degree slopes). Used by the head camera option.")]
     [SerializeField, Range(0f, 1f)] private float groundNormalMinY = 0.5f;
@@ -69,6 +88,7 @@ public class HeadController : MonoBehaviour
     private float defaultLinearDamping;  // the Rigidbody's own values, restored on every detach and reattach
     private float defaultAngularDamping;
     private bool dropSettled;
+    private float landedTime = -1f; // when HasLanded became true, -1 = not landed
     private readonly HashSet<EnemyBase> hitThisThrow = new HashSet<EnemyBase>(); // each enemy is hit once per throw
     
 
@@ -257,6 +277,7 @@ public class HeadController : MonoBehaviour
 
         HasLanded = false;
         slowSince = -1f;
+        landedTime = -1f;
         WasThrown = thrown;
         DealsDamage = dealsDamage;
         IsDrop = drop;
@@ -477,12 +498,20 @@ public class HeadController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        // Fallback for "landed": the head has been slow for a moment (e.g. stuck without ground below).
-        // The wait means the top of a steep throw, where it is briefly slow in the air, doesn't count.
-        if (IsAttached || HasLanded)
+        if (IsAttached)
         {
+            landedTime = -1f;
             return;
         }
+        if (HasLanded)
+        {
+            SettleRoll();
+            return;
+        }
+        landedTime = -1f;
+
+        // Fallback for "landed": the head has been slow for a moment (e.g. stuck without ground below).
+        // The wait means the top of a steep throw, where it is briefly slow in the air, doesn't count.
         if (body.linearVelocity.magnitude > landedSpeed)
         {
             slowSince = -1f;
@@ -494,6 +523,40 @@ public class HeadController : MonoBehaviour
         else if (Time.time - slowSince >= landedSlowTime)
         {
             HasLanded = true;
+        }
+    }
+
+    // A landed head (thrown or knocked off) would roll forever: a sphere has no rolling resistance and
+    // this one never sleeps (sleepThreshold 0). After Roll Free Time the damping rises smoothly to the
+    // Rest values over Roll Settle Time; once it is crawling, the rest is cut. The throw and the flight
+    // are untouched: this only runs after HasLanded, and LaunchHead / EnterAttachedState restore the
+    // Rigidbody's own damping (which the aim arc's prediction reads).
+    private void SettleRoll()
+    {
+        if (IsDrop || body.isKinematic)
+        {
+            return; // a Drop has its own settle on the first ground contact
+        }
+        if (landedTime < 0f)
+        {
+            landedTime = Time.time;
+        }
+        float rolling = Time.time - landedTime - rollFreeTime;
+        if (rolling < 0f)
+        {
+            return;
+        }
+
+        float t = rollSettleTime > 0f ? Mathf.Clamp01(rolling / rollSettleTime) : 1f;
+        t = Mathf.SmoothStep(0f, 1f, t);
+        body.linearDamping = Mathf.Lerp(defaultLinearDamping, restLinearDamping, t);
+        body.angularDamping = Mathf.Lerp(defaultAngularDamping, restAngularDamping, t);
+
+        if (body.linearVelocity.magnitude < restSpeed && body.angularVelocity.magnitude < restAngularSpeed
+            && (body.linearVelocity != Vector3.zero || body.angularVelocity != Vector3.zero))
+        {
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
         }
     }
 
